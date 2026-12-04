@@ -1,3 +1,6 @@
 place_id,place_name,wikipedia_url,wikivoyage_url,official_url,other_urls,notes
 WST-01,Colombo National Museum,https://en.wikipedia.org/wiki/Colombo_National_Museum,https://en.wikivoyage.org/wiki/Colombo,https://www.museum.gov.lk/v1/museum/colombo,,Largest museum in Sri Lanka
 WST-02,Gangaramaya Temple,https://en.wikipedia.org/wiki/Gangaramaya_Temple,https://en.wikivoyage.org/wiki/Colombo,https://gangaramaya.com/,https://touristboard.wp.gov.lk/destination.php?destid=109,A prominent Buddhist temple in Colombo
+WST-03,National Zoological Gardens of Sri Lanka,https://en.wikipedia.org/wiki/National_Zoological_Gardens_of_Sri_Lanka,,https://nationalzoo.gov.lk/dehiwala-zoo/,https://www.srilanka.travel/attractions/dehiwala-zoo,Also known as Dehiwala Zoo
+WST-04,Barberyn Lighthouse,https://en.wikipedia.org/wiki/Barberyn_Lighthouse,,,https://www.srilanka.travel/attractions/beruwala-light-house | https://touristboard.wp.gov.lk/single_package.php?exp_id=56,Also known as Beruwala Ligthouse. Barberyn lighthouse is one of the four international lighthouses in Sri Lanka
+WST-05,Richmond Castle,"https://en.wikipedia.org/wiki/Richmond_Castle,_Kalutara",https://en.wikivoyage.org/wiki/Kalutara,,https://www.srilanka.travel/attractions/richmond-castle | https://touristboard.wp.gov.lk/single_package.php?exp_id=47,
