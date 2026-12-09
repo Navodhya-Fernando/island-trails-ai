@@ -1,13 +1,13 @@
 place_id,place_name,wikipedia_url,wikivoyage_url,official_url,other_urls,notes
-NCP-01,Anuradhapura,https://en.wikipedia.org/wiki/Anuradhapura,https://en.wikivoyage.org/wiki/Anuradhapura,,,
-NCP-02,Ruwanwelisaya,https://en.wikipedia.org/wiki/Ruwanwelisaya,,,,
-NCP-03,Isurumuniya,https://en.wikipedia.org/wiki/Isurumuniya,,,,
-NCP-04,Mihintale,https://en.wikipedia.org/wiki/Mihintale,,,,
-NCP-05,Ritigala,https://en.wikipedia.org/wiki/Ritigala,,,,
-NCP-06,Avukana Buddha Statue,https://en.wikipedia.org/wiki/Avukana_Buddha_Statue,,,,
-NCP-07,Polonnaruwa,https://en.wikipedia.org/wiki/Polonnaruwa,https://en.wikivoyage.org/wiki/Polonnaruwa,,,
-NCP-08,Gal Vihara,https://en.wikipedia.org/wiki/Gal_Vihara,,,,
-NCP-09,Polonnaruwa Vatadage,https://en.wikipedia.org/wiki/Polonnaruwa_Vatadage,,,,
-NCP-10,Minneriya National Park,https://en.wikipedia.org/wiki/Minneriya_National_Park,,,,
-NCP-11,Kaudulla National Park,https://en.wikipedia.org/wiki/Kaudulla_National_Park,,,,
-NCP-12,Jaya Sri Maha Bodhi,https://en.wikipedia.org/wiki/Jaya_Sri_Maha_Bodhi,,,,
+NCP-01,Anuradhapura,https://en.wikipedia.org/wiki/Anuradhapura,https://en.wikivoyage.org/wiki/Anuradhapura,https://www.srilanka.travel/places/anuradhapura,https://whc.unesco.org/en/list/200/,"Ancient capital and UNESCO World Heritage Site"
+NCP-02,Ruwanwelisaya,https://en.wikipedia.org/wiki/Ruwanwelisaya,https://en.wikivoyage.org/wiki/Anuradhapura,https://www.srilanka.travel/places/anuradhapura,https://www.srilanka.travel/buddhist-places/attractions,"Important Buddhist stupa in Anuradhapura"
+NCP-03,Isurumuniya,https://en.wikipedia.org/wiki/Isurumuniya,https://en.wikivoyage.org/wiki/Anuradhapura,,https://www.srilanka.travel/buddhist-places/attractions,"Ancient Buddhist temple known for stone carvings"
+NCP-04,Mihintale,https://en.wikipedia.org/wiki/Mihintale,https://en.wikivoyage.org/wiki/Anuradhapura,,https://www.srilanka.travel/buddhist-places/attractions,"Important Buddhist pilgrimage and archaeological site"
+NCP-05,Ritigala,https://en.wikipedia.org/wiki/Ritigala,https://en.wikivoyage.org/wiki/Anuradhapura,,https://www.srilanka.travel/buddhist-places/attractions,"Ancient Buddhist monastery in a forest reserve"
+NCP-06,Avukana Buddha Statue,https://en.wikipedia.org/wiki/Avukana_Buddha_Statue,https://en.wikivoyage.org/wiki/Anuradhapura,,https://www.srilanka.travel/buddhist-places/attractions,"Large ancient rock-carved standing Buddha statue"
+NCP-07,Polonnaruwa,https://en.wikipedia.org/wiki/Polonnaruwa,https://en.wikivoyage.org/wiki/Polonnaruwa,https://www.srilanka.travel/places/polonnaruwa,https://ccf.gov.lk/heritage-sites/polonnaruwa|https://whc.unesco.org/en/list/201/,"Ancient capital and UNESCO World Heritage Site"
+NCP-08,Gal Vihara,https://en.wikipedia.org/wiki/Gal_Vihara,https://en.wikivoyage.org/wiki/Polonnaruwa,,https://ccf.gov.lk/heritage-sites/polonnaruwa,"Famous group of rock-carved Buddha statues"
+NCP-09,Polonnaruwa Vatadage,https://en.wikipedia.org/wiki/Polonnaruwa_Vatadage,https://en.wikivoyage.org/wiki/Polonnaruwa,,https://ccf.gov.lk/heritage-sites/polonnaruwa,"Circular ancient Buddhist shrine in the Sacred Quadrangle"
+NCP-10,Minneriya National Park,https://en.wikipedia.org/wiki/Minneriya_National_Park,https://en.wikivoyage.org/wiki/Polonnaruwa,,https://www.srilanka.travel/,"Wildlife destination famous for elephant gatherings"
+NCP-11,Kaudulla National Park,https://en.wikipedia.org/wiki/Kaudulla_National_Park,https://en.wikivoyage.org/wiki/Polonnaruwa,,https://www.srilanka.travel/,"National park known for elephants and wildlife safaris"
+NCP-12,Jaya Sri Maha Bodhi,https://en.wikipedia.org/wiki/Jaya_Sri_Maha_Bodhi,https://en.wikivoyage.org/wiki/Anuradhapura,https://www.srilanka.travel/places/anuradhapura,https://www.srilanka.travel/buddhist-places/attractions,"Sacred Bodhi tree in Anuradhapura"
