@@ -1,11 +1,11 @@
 place_id,place_name,wikipedia_url,wikivoyage_url,official_url,other_urls,notes
 CEN-01,Temple of the Tooth,https://en.wikipedia.org/wiki/Temple_of_the_Tooth,https://en.wikivoyage.org/wiki/Kandy,https://sridaladamaligawa.lk,,Sacred Buddhist temple
-CEN-02,"Royal Botanical Gardens, Peradeniya","https://en.wikipedia.org/wiki/Royal_Botanical_Gardens,_Peradeniya",https://en.wikivoyage.org/wiki/Kandy,,https://botanicgardens.gov.lk,Also known as Peradeniya Botanical Gardens
-CEN-03,Adam's Peak,https://en.wikipedia.org/wiki/Adam%27s_Peak,https://en.wikivoyage.org/wiki/Adam%27s_Peak,,,Sacred pilgrimage mountain accessible via Hatton and Nallathanniya
+CEN-02,"Royal Botanical Gardens, Peradeniya","https://en.wikipedia.org/wiki/Royal_Botanical_Gardens,_Peradeniya",https://en.wikivoyage.org/wiki/Kandy,,https://www.botanicgardens.gov.lk/service/royal-botanic-gardens-peradeniya/,Also known as Peradeniya Botanical Gardens
+CEN-03,Adam's Peak,https://en.wikipedia.org/wiki/Adam%27s_Peak,,,,Sacred pilgrimage mountain accessible via Hatton and Nallathanniya
 CEN-04,Horton Plains National Park,https://en.wikipedia.org/wiki/Horton_Plains_National_Park,https://en.wikivoyage.org/wiki/Nuwara_Eliya,,https://www.dwc.gov.lk,Includes World's End and Baker's Falls
 CEN-05,Sigiriya,https://en.wikipedia.org/wiki/Sigiriya,https://en.wikivoyage.org/wiki/Sigiriya,,https://ccf.gov.lk,UNESCO World Heritage Site
 CEN-06,Dambulla cave temple,https://en.wikipedia.org/wiki/Dambulla_cave_temple,https://en.wikivoyage.org/wiki/Dambulla,,https://ccf.gov.lk,Also known as Golden Temple of Dambulla
-CEN-07,Ambuluwawa,https://en.wikipedia.org/wiki/Ambuluwawa,,,,Biodiversity complex with a panoramic observation tower
+CEN-07,Ambuluwawa,https://en.wikipedia.org/wiki/Ambuluwawa_tower,,,,Biodiversity complex with a panoramic observation tower
 CEN-08,Knuckles Mountain Range,https://en.wikipedia.org/wiki/Knuckles_Mountain_Range,,,,Part of the Central Highlands UNESCO World Heritage Site
 CEN-09,Wasgamuwa National Park,https://en.wikipedia.org/wiki/Wasgamuwa_National_Park,,,,Located across Matale and Polonnaruwa districts
 CEN-10,Hakgala Botanical Garden,https://en.wikipedia.org/wiki/Hakgala_Botanical_Garden,https://en.wikivoyage.org/wiki/Nuwara_Eliya,,https://botanicgardens.gov.lk,Located near Nuwara Eliya
@@ -13,4 +13,4 @@ CEN-11,Lake Gregory (Nuwara Eliya),https://en.wikipedia.org/wiki/Lake_Gregory_(N
 CEN-12,Ramboda Falls,https://en.wikipedia.org/wiki/Ramboda_Falls,,,,Scenic 109 meter waterfall located along the Kandy Nuwara Eliya road
 CEN-13,Pidurangala Vihara,https://en.wikipedia.org/wiki/Pidurangala_Vihara,https://en.wikivoyage.org/wiki/Sigiriya,,,Located near Sigiriya
 CEN-14,Bahirawakanda Buddha Statue,https://en.wikipedia.org/wiki/Sri_Maha_Bodhi_Viharaya,https://en.wikivoyage.org/wiki/Kandy,https://tourism.cp.gov.lk/en/destination/kandy-district/bahirawa-kanda-vihara-buddha-statue,https://en.wikipedia.org/wiki/Bahirawakanda,Also known as Sri Maha Bodhi Viharaya with an 88-foot Buddha statue overlooking Kandy city
-CEN-15,Pedro Tea Estate,,https://en.wikivoyage.org/wiki/Nuwara_Eliya,https://tourism.cp.gov.lk/en/tour-itinerary/glimpse-ceylon-tea,https://nuwaraeliyainfo.com/index.php/things-to-do/pedro-tea-estate,Historic tea plantation offering factory tours and tea tasting
+CEN-15,Pedro Tea Estate,,https://en.wikivoyage.org/wiki/Nuwara_Eliya,https://tourism.cp.gov.lk/en/tour-itinerary/glimpse-ceylon-tea,,Historic tea plantation offering factory tours and tea tasting
