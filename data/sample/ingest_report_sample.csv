@@ -1,0 +1,7 @@
+province,links,failed,documents,pdf_documents,pdf_pages,words,chunks,approx_pages,failed_urls
+Central,6,0,6,0,0,13229,20,26,
+North Central,4,0,3,0,0,5772,10,12,
+North Western,2,0,2,0,0,1521,10,3,
+Southern,3,0,3,0,0,6554,10,13,
+Uva,3,0,3,0,0,2711,10,5,
+TOTAL,18,0,17,0,0,29787,60,59,
