@@ -1,0 +1,29 @@
+# Island Trails - Python 3.11
+# Data ingestion
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.0
+trafilatura>=1.12
+pypdf>=4.0
+pandas>=2.1
+
+# Search
+rank-bm25>=0.2.2
+sentence-transformers>=3.0
+faiss-cpu>=1.8
+
+# Backend + LLM
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+pydantic-settings>=2.3
+groq>=0.11
+httpx>=0.27
+python-dotenv>=1.0
+
+# Frontend
+gradio>=5.0
+
+# Quality
+pytest>=8.0
+ruff>=0.6
