@@ -93,11 +93,23 @@ def main() -> None:
     docs, chunks, problems = build_chunks(results)
 
     if args.sample:
-        per_place: dict[str, list] = defaultdict(list)
+        # Up to 10 chunks per place, taken in turn from each source type (wikipedia, wikivoyage,
+        # official, pdf) so the sample has a mix of sources, not only the start of Wikipedia.
+        by_place_type: dict[str, dict[str, list]] = defaultdict(lambda: defaultdict(list))
         for c in chunks:
-            if len(per_place[c["place_id"]]) < SAMPLE_MAX_PER_PLACE:
-                per_place[c["place_id"]].append(c)
-        chunks = [c for place in SAMPLE_PLACES for c in per_place.get(place, [])]
+            by_place_type[c["place_id"]][c["source_type"]].append(c)
+        sample = []
+        for place in SAMPLE_PLACES:
+            queues = list(by_place_type.get(place, {}).values())
+            picked = []
+            while queues and len(picked) < SAMPLE_MAX_PER_PLACE:
+                for q in list(queues):
+                    if q and len(picked) < SAMPLE_MAX_PER_PLACE:
+                        picked.append(q.pop(0))
+                    if not q:
+                        queues.remove(q)
+            sample += sorted(picked, key=lambda c: c["chunk_id"])
+        chunks = sample
         out = SAMPLE_OUT
     else:
         out = OUT_CHUNKS

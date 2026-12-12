@@ -9,6 +9,7 @@ Chunking happens later (ingest/chunk.py).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from bs4 import BeautifulSoup, Tag
@@ -38,8 +39,15 @@ def _strip_noise(soup: BeautifulSoup | Tag) -> None:
             el.decompose()
 
 
+_SPACE_BEFORE = re.compile(r"\s+([,.;:!?%)\]])")
+_SPACE_AFTER = re.compile(r"([(\[])\s+")
+
+
 def _text(el: Tag) -> str:
-    return " ".join(el.get_text(" ", strip=True).split())
+    """Visible text of an element. Links are joined with spaces by get_text, so remove the
+    stray space this leaves before punctuation ("Kandy , Sri Lanka" -> "Kandy, Sri Lanka")."""
+    text = " ".join(el.get_text(" ", strip=True).split())
+    return _SPACE_AFTER.sub(r"\1", _SPACE_BEFORE.sub(r"\1", text))
 
 
 def sections_from_html(html: str, intro_name: str = "Introduction") -> list[dict]:

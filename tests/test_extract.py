@@ -31,3 +31,18 @@ def test_official_page_drops_menus_cookies_and_footer():
     text = " ".join(s["text"] for s in sections)
     assert [s["section"] for s in sections] == ["Overview", "Ticket information", "Facilities"]
     assert "cookies" not in text and "Copyright" not in text and "Contact" not in text
+
+
+def test_no_space_before_punctuation():
+    from bs4 import BeautifulSoup
+
+    from ingest.extract import _text
+    p = BeautifulSoup("<p>Temple in <a>Kandy</a> , Sri Lanka ( <a>Sinhala</a> ) .</p>", "html.parser").p
+    assert _text(p) == "Temple in Kandy, Sri Lanka (Sinhala)."
+
+
+def test_javascript_shell_is_detected():
+    from ingest.fetch import MIN_VISIBLE_CHARS, visible_chars
+    shell = b"<html><head><script>var app = 1;</script></head><body><div id='root'></div>Loading</body></html>"
+    assert visible_chars(shell) < MIN_VISIBLE_CHARS
+    assert visible_chars((FIX / "official_page.html").read_bytes()) >= MIN_VISIBLE_CHARS

@@ -12,6 +12,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import time
 from dataclasses import asdict, dataclass
 from datetime import date
@@ -114,6 +115,39 @@ def read_sources(prefixes: set[str] | None = None) -> list[SourceLink]:
     return links
 
 
+# ----------------------------------------------------------------------------- JavaScript pages
+MIN_VISIBLE_CHARS = 400      # less visible text than this = probably a page built by JavaScript
+
+
+def visible_chars(html: bytes) -> int:
+    """Rough amount of readable text in an HTML page (scripts, styles and tags removed)."""
+    text = html.decode("utf-8", errors="ignore")
+    text = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", text)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    return len(" ".join(text.split()))
+
+
+def render_with_browser(url: str) -> bytes | None:
+    """Open the page in a headless Chromium (Playwright) and return the HTML after JavaScript ran.
+
+    Some sites (e.g. srilanka.travel) send an empty shell and load their text with JavaScript.
+    Returns None when Playwright is not installed; run once:
+        pip install playwright && playwright install chromium
+    """
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return None
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page(user_agent=os.getenv("SCRAPER_USER_AGENT", DEFAULT_UA))
+            page.goto(url, wait_until="networkidle", timeout=60_000)
+            return page.content().encode("utf-8")
+        finally:
+            browser.close()
+
+
 # ----------------------------------------------------------------------------- downloading
 def _session() -> requests.Session:
     s = requests.Session()
@@ -170,6 +204,8 @@ def fetch_one(session: requests.Session, link: SourceLink, refresh: bool = False
     base = dict(place_id=link.place_id, place_name=link.place_name, province=link.province,
                 url=link.url, source_type=link.source_type)
     cached = None if refresh else _existing(link)
+    if cached and cached.suffix == ".html" and visible_chars(cached.read_bytes()) < MIN_VISIBLE_CHARS:
+        cached = None  # an empty JavaScript shell from an earlier run: fetch again (and render)
     if cached:
         meta = json.loads(cached.with_suffix(".meta.json").read_text()) if cached.with_suffix(".meta.json").exists() else {}
         fmt = {"json": "wiki-json", "pdf": "pdf"}.get(cached.suffix.lstrip("."), "html")
@@ -196,6 +232,12 @@ def fetch_one(session: requests.Session, link: SourceLink, refresh: bool = False
             fmt = "pdf" if is_pdf else "html"
             link = SourceLink(**{**asdict(link), "source_type": stype})
             path, content = _cache_path(link, "pdf" if is_pdf else "html"), resp.content
+            if not is_pdf and visible_chars(content) < MIN_VISIBLE_CHARS:
+                rendered = render_with_browser(link.url)
+                if rendered is None:
+                    _warn_playwright()
+                elif visible_chars(rendered) > visible_chars(content):
+                    content = rendered
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
         today = date.today().isoformat()
@@ -205,6 +247,18 @@ def fetch_one(session: requests.Session, link: SourceLink, refresh: bool = False
                            path=str(path.relative_to(ROOT)), http_status=resp.status_code, date_downloaded=today)
     except (requests.RequestException, ValueError) as exc:
         return FetchResult(**base, status="failed", error=f"{type(exc).__name__}: {exc}"[:300])
+
+
+_warned = False
+
+
+def _warn_playwright() -> None:
+    global _warned
+    if not _warned:
+        print("  ! Some pages are built with JavaScript. To read them, run once:\n"
+              "      pip install playwright && playwright install chromium\n"
+              "    then run the pipeline again (only those pages are fetched again).")
+        _warned = True
 
 
 def fetch_all(links: list[SourceLink], refresh: bool = False, verbose: bool = True) -> list[FetchResult]:
