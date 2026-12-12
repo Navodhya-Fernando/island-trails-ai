@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKIP_SECTIONS = {
     "references", "external links", "see also", "notes", "further reading", "bibliography",
     "sources", "gallery", "citations", "footnotes", "literature", "works cited", "go next",
+    "contents",
 }
 # Page parts that are never content
 NOISE_SELECTORS = [
@@ -29,6 +30,7 @@ NOISE_SELECTORS = [
     ".navbox", ".vertical-navbox", ".hatnote", ".metadata", ".mw-empty-elt", ".noprint", "figure",
     ".thumb", ".gallery", "table", "nav", "header", "footer", "aside", "form", "iframe",
     ".sidebar", ".menu", ".breadcrumb", ".cookie", "#cookie", ".share", ".social",
+    "#toc", ".toc", "#vector-toc", ".vector-toc",
 ]
 MIN_SECTION_CHARS = 40
 
