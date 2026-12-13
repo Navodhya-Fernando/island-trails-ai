@@ -44,7 +44,10 @@ def reciprocal_rank_fusion(
 
     ranked_ids = sorted(
         scores,
-        key=lambda chunk_id: (-scores[chunk_id], chunk_id),
+        key=lambda chunk_id: (
+            -scores[chunk_id],
+            chunk_id,
+        ),
     )
 
     results = []
@@ -67,7 +70,13 @@ class HybridSearch:
         self.dense = DenseSearch()
         self.dense.load()
 
-        self.bm25 = BM25Search(self.dense.chunks)
+        self.bm25 = BM25Search.load()
+
+        if self.bm25.chunks != self.dense.chunks:
+            raise ValueError(
+                "BM25 and dense indexes do not match. "
+                "Rebuild both indexes."
+            )
 
         self.reranker = CrossEncoderReranker()
 
