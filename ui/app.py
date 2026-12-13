@@ -7,18 +7,56 @@ from app.schemas import PROVINCES, AskRequest
 from ui.mock_api import mock_ask
 
 
+def format_sources(sources: list[dict]) -> str:
+    """Convert source records into readable Markdown."""
+
+    if not sources:
+        return "No supporting sources available."
+
+    sections = []
+
+    for source in sources:
+        sections.append(
+            f"### [{source['n']}] {source['title']}\n"
+            f"**Place:** {source['place_name']}\n\n"
+            f"**Section:** {source['section']}\n\n"
+            f"[View source]({source['source_url']})"
+        )
+
+    return "\n\n---\n\n".join(sections)
+
+
+def format_tool_calls(tool_calls: list[dict]) -> str:
+    """Convert tool-call records into readable Markdown."""
+
+    if not tool_calls:
+        return "No tool calls were made."
+
+    sections = []
+
+    for tool in tool_calls:
+        sections.append(
+            f"### {tool['name']}\n"
+            f"**Arguments:** `{tool['arguments']}`\n\n"
+            f"**Result:** {tool['result_summary']}"
+        )
+
+    return "\n\n---\n\n".join(sections)
+
+
+
 def respond(
     question: str,
     history: list[dict],
     province: str,
-) -> tuple[str, list[dict]]:
-    """Send a question to the mock backend and update the chat."""
+) -> tuple:
+    """Send a question to the mock backend and update the UI."""
 
     question = question.strip()
     history = history or []
 
     if not question:
-        return "", history
+        return "", history, gr.skip(), gr.skip()
 
     request = AskRequest(
         question=question,
@@ -33,7 +71,10 @@ def respond(
         {"role": "assistant", "content": response["answer"]},
     ]
 
-    return "", updated_history
+    sources_text = format_sources(response["sources"])
+    tool_calls_text = format_tool_calls(response["tool_calls"])
+
+    return "", updated_history, sources_text, tool_calls_text
 
 
 def build_app() -> gr.Blocks:
@@ -56,12 +97,28 @@ def build_app() -> gr.Blocks:
         
         )
 
-        chatbot = gr.Chatbot(
-            type="messages",
-            label="Island Trails Chat",
-            height=400,
-            allow_tags=False,
-        )
+        with gr.Row():  
+            with gr.Column(scale=3):
+                chatbot = gr.Chatbot(
+                    type="messages",
+                    label="Island Trails Chat",
+                    height=400,
+                    allow_tags=False,
+                )
+
+            with gr.Column(scale=2):
+                gr.Markdown("## Sources")
+
+                sources_panel = gr.Markdown(
+                    value="No supporting sources available."
+                )
+
+                with gr.Accordion("Tool Calls", open=False):
+                    tool_calls_panel = gr.Markdown(
+                        value="No tool calls were made."
+                    )
+
+        
 
         with gr.Row():
             question = gr.Textbox(
@@ -78,22 +135,62 @@ def build_app() -> gr.Blocks:
 
         clear = gr.Button("Clear conversation")
 
+
         send.click(
             fn=respond,
             inputs=[question, chatbot, province],
-            outputs=[question, chatbot],
+            outputs=[
+                question,
+                chatbot,
+                sources_panel,
+                tool_calls_panel,
+            ],
         )
 
         question.submit(
             fn=respond,
             inputs=[question, chatbot, province],
-            outputs=[question, chatbot],
+            outputs=[
+                question,
+                chatbot,
+                sources_panel,
+                tool_calls_panel,
+            ],
         )
 
+
+        
         clear.click(
-            fn=lambda: ("", []),
-            outputs=[question, chatbot],
+            fn=lambda: (
+                "",
+                [],
+                "No supporting sources available.",
+                "No tool calls were made.",
+            ),
+            outputs=[
+                question,
+                chatbot,
+                sources_panel,
+                tool_calls_panel,
+            ],
         )
+
+
+
+        chatbot.clear(
+            fn=lambda: (
+                "",
+                "No supporting sources available.",
+                "No tool calls were made.",
+            ),
+            outputs=[
+                question,
+                sources_panel,
+                tool_calls_panel,
+            ],
+        )
+
+
 
     return demo
 
