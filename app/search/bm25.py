@@ -1,4 +1,3 @@
-
 """BM25 keyword search for Island Trails."""
 
 from __future__ import annotations
@@ -11,30 +10,31 @@ from rank_bm25 import BM25Okapi
 
 from app.schemas import Chunk
 
-# Project paths
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
 SAMPLE_PATH = ROOT_DIR / "data" / "sample" / "chunks_sample.jsonl"
 
 FULL_PATH = ROOT_DIR / "data" / "processed" / "chunks.jsonl"
 
+BM25_INDEX_PATH = ROOT_DIR / "data" / "index" / "bm25_index.json"
+
 
 def tokenize(text: str) -> list[str]:
     """Convert text into lowercase word tokens."""
+
     return re.findall(r"\b\w+\b", text.lower())
 
 
 def load_chunks(path: Path) -> list[dict]:
     """Load and validate chunks from a JSONL file."""
+
     chunks = []
 
     with path.open("r", encoding="utf-8") as file:
         for line in file:
             if line.strip():
                 chunk = json.loads(line)
-
                 Chunk.model_validate(chunk)
-
                 chunks.append(chunk)
 
     if not chunks:
@@ -44,20 +44,80 @@ def load_chunks(path: Path) -> list[dict]:
 
 
 class BM25Search:
-    """Build and query a BM25 keyword search index."""
+    """Build, save, load and query a BM25 search index."""
 
-    def __init__(self, chunks: list[dict]) -> None:
+    def __init__(
+        self,
+        chunks: list[dict],
+        tokenized_corpus: list[list[str]] | None = None,
+    ) -> None:
+        """Initialize the BM25 search index."""
+
         if not chunks:
             raise ValueError("Cannot index an empty dataset.")
 
         self.chunks = chunks
 
-        self.tokenized_corpus = [
-            tokenize(chunk["text"])
-            for chunk in chunks
-        ]
+        if tokenized_corpus is None:
+            self.tokenized_corpus = [
+                tokenize(chunk["text"])
+                for chunk in chunks
+            ]
+        else:
+            if len(tokenized_corpus) != len(chunks):
+                raise ValueError(
+                    "Token and chunk counts do not match."
+                )
+
+            self.tokenized_corpus = tokenized_corpus
 
         self.index = BM25Okapi(self.tokenized_corpus)
+
+    def save(
+        self,
+        path: Path = BM25_INDEX_PATH,
+    ) -> None:
+        """Save the tokenized corpus and chunk metadata."""
+
+        path.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        payload = {
+            "chunks": self.chunks,
+            "tokenized_corpus": self.tokenized_corpus,
+        }
+
+        with path.open("w", encoding="utf-8") as file:
+            json.dump(
+                payload,
+                file,
+                ensure_ascii=False,
+                indent=2,
+            )
+
+    @classmethod
+    def load(
+        cls,
+        path: Path = BM25_INDEX_PATH,
+    ) -> BM25Search:
+        """Restore BM25 from a saved tokenized corpus."""
+
+        with path.open("r", encoding="utf-8") as file:
+            payload = json.load(file)
+
+        chunks = payload["chunks"]
+
+        tokenized_corpus = payload["tokenized_corpus"]
+
+        for chunk in chunks:
+            Chunk.model_validate(chunk)
+
+        return cls(
+            chunks=chunks,
+            tokenized_corpus=tokenized_corpus,
+        )
 
     def search(
         self,
