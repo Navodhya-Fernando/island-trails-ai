@@ -1,10 +1,14 @@
-
 """Hybrid keyword and semantic search for Island Trails."""
 
 from __future__ import annotations
 
-RRF_K = 60
+from functools import lru_cache
 
+from app.search.bm25 import BM25Search
+from app.search.dense import DenseSearch
+from app.search.reranker import CrossEncoderReranker
+
+RRF_K = 60
 CANDIDATE_K = 20
 
 
@@ -18,7 +22,6 @@ def reciprocal_rank_fusion(
         raise ValueError("RRF constant must be positive.")
 
     scores: dict[str, float] = {}
-
     documents: dict[str, dict] = {}
 
     for ranked_list in ranked_lists:
@@ -50,9 +53,108 @@ def reciprocal_rank_fusion(
         hit = documents[chunk_id].copy()
 
         hit["score"] = float(scores[chunk_id])
-
         hit["rank"] = rank
 
         results.append(hit)
 
     return results
+
+
+class HybridSearch:
+    """Combine BM25, dense retrieval, RRF and reranking."""
+
+    def __init__(self) -> None:
+        self.dense = DenseSearch()
+        self.dense.load()
+
+        self.bm25 = BM25Search(self.dense.chunks)
+
+        self.reranker = CrossEncoderReranker()
+
+    def search(
+        self,
+        query: str,
+        k: int = 5,
+        province: str | None = None,
+    ) -> list[dict]:
+        """Retrieve and rerank relevant document chunks."""
+
+        query = query.strip()
+
+        if not query or k <= 0:
+            return []
+
+        if province is not None:
+            province = province.strip() or None
+
+        bm25_hits = self.bm25.search(
+            query=query,
+            k=CANDIDATE_K,
+            province=province,
+        )
+
+        dense_hits = self.dense.search(
+            query=query,
+            k=CANDIDATE_K,
+            province=province,
+        )
+
+        fused_hits = reciprocal_rank_fusion(
+            [bm25_hits, dense_hits],
+            rrf_k=RRF_K,
+        )
+
+        if not fused_hits:
+            return []
+
+        results = self.reranker.rerank(
+            query=query,
+            hits=fused_hits,
+            k=k,
+        )
+
+        return results
+
+
+@lru_cache(maxsize=1)
+def get_search_engine() -> HybridSearch:
+    """Load and reuse a single search engine."""
+
+    return HybridSearch()
+
+
+def search(
+    query: str,
+    k: int = 5,
+    province: str | None = None,
+) -> list[dict]:
+    """Public search function used by the project."""
+
+    if not query.strip() or k <= 0:
+        return []
+
+    engine = get_search_engine()
+
+    return engine.search(
+        query=query,
+        k=k,
+        province=province,
+    )
+
+
+if __name__ == "__main__":
+    question = "Where can I visit an ancient rock fortress?"
+
+    hits = search(question, k=5)
+
+    print(f"Question: {question}")
+
+    for hit in hits:
+        print("-" * 60)
+        print(f"Rank: {hit['rank']}")
+        print(f"Place: {hit['place_name']}")
+        print(f"Province: {hit['province']}")
+        print(f"Score: {hit['score']:.4f}")
+        print(f"Chunk ID: {hit['chunk_id']}")
+        print(f"Source: {hit['source_url']}")
+        print(f"Text: {hit['text'][:200]}")
