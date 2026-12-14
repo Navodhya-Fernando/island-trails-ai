@@ -4,7 +4,7 @@
 import re
 
 _REFS = re.compile(
-    r"\[(?:\d+|citation needed|note \d+)\]",
+    r"\[(?:\d+|[a-z]|citation needed|note \d+)\]",  # [12], [a], [citation needed]
     re.IGNORECASE,
 )
 
