@@ -84,7 +84,7 @@ def build_chunks(results: list[dict]) -> tuple[list[dict], list[dict], list[str]
     for res in results:
         try:
             doc = extract(res)
-        except Exception as exc:  # one bad page must not stop the whole run
+        except Exception as exc:  # noqa: BLE001 - one bad page must not stop the whole run
             problems.append(f"extract failed {res['place_id']} {res['url']}: {type(exc).__name__}: {exc}")
             continue
         if not doc:
