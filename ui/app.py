@@ -6,14 +6,7 @@ from pathlib import Path
 import gradio as gr
 
 from app.schemas import PROVINCES, AskRequest
-from ui.api_client import api_url, ask_backend, using_mock
-
-try:  # read API_URL / USE_MOCK_API from .env when python-dotenv is installed
-    from dotenv import load_dotenv
-except ImportError:
-    load_dotenv = None
-if load_dotenv is not None:
-    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+from ui.mock_api import mock_ask
 
 
 def create_theme() -> gr.themes.Base:
@@ -74,7 +67,7 @@ def respond(
     history: list[dict],
     province: str,
 ) -> tuple:
-    """Send a question to the backend (or the mock) and update the UI."""
+    """Send a question to the mock backend and update the UI."""
 
     question = question.strip()
     history = history or []
@@ -99,7 +92,7 @@ def respond(
         province=None if province == "All Provinces" else province,
     )
 
-    response = ask_backend(request)
+    response = mock_ask(request)
 
     answer = response["answer"]
 
@@ -135,10 +128,7 @@ def build_app() -> gr.Blocks:
             "Discover Sri Lanka with AI.",
             elem_id="app-header",
         )
-        gr.Markdown(
-            "**Mock mode — development preview**" if using_mock()
-            else f"Connected to the backend at {api_url()}"
-        )
+        gr.Markdown("**Mock mode — development preview**")
 
         province = gr.Dropdown(
             choices=[("All Provinces", "All Provinces")] + [
