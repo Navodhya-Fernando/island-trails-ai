@@ -13,11 +13,13 @@ Steps: read data/places/*.csv -> download (cached) -> extract sections -> clean 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from pathlib import Path
+from urllib.parse import urlparse
 
 try:
     from dotenv import load_dotenv
@@ -40,9 +42,45 @@ SAMPLE_PLACES = ["CEN-01", "CEN-05", "NCP-01", "STH-01", "UVA-01", "NWP-01"]
 SAMPLE_MAX_PER_PLACE = 10
 
 
+BOILERPLATE_MIN_PAGES = 3   # a paragraph seen on this many pages of one website is site boilerplate
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def remove_boilerplate(docs: list[dict]) -> int:
+    """Drop paragraphs that repeat on several pages of the same website (menus, promo blocks,
+    'contact our support team' error text). Wikipedia/Wikivoyage are left alone. Returns the
+    number of paragraphs removed."""
+    seen_on: dict[tuple[str, str], set] = defaultdict(set)
+    for d in docs:
+        host = urlparse(d["source_url"]).netloc
+        for sec in d["sections"]:
+            for para in sec["text"].split("\n"):
+                if para.strip():
+                    seen_on[(host, _norm(para))].add(d["source_url"])
+    removed = 0
+    for d in docs:
+        if d["source_type"] in ("wikipedia", "wikivoyage"):
+            continue
+        host = urlparse(d["source_url"]).netloc
+        for sec in d["sections"]:
+            kept = []
+            for para in sec["text"].split("\n"):
+                if para.strip() and len(seen_on[(host, _norm(para))]) >= BOILERPLATE_MIN_PAGES:
+                    removed += 1
+                else:
+                    kept.append(para)
+            sec["text"] = "\n".join(kept)
+        d["sections"] = [s for s in d["sections"] if len(s["text"].strip()) >= 40]
+    return removed
+
+
 def build_chunks(results: list[dict]) -> tuple[list[dict], list[dict], list[str]]:
     docs, chunks, problems = [], [], []
     counters: Counter = Counter()
+    extracted = []
     for res in results:
         try:
             doc = extract(res)
@@ -53,16 +91,34 @@ def build_chunks(results: list[dict]) -> tuple[list[dict], list[dict], list[str]
             if res["status"] == "ok":
                 problems.append(f"no usable text {res['place_id']} {res['url']}")
             continue
+        extracted.append(doc)
+
+    removed = remove_boilerplate(extracted)
+    if removed:
+        problems.append(f"info: removed {removed} repeated site paragraphs (menus, promo blocks, error text)")
+    seen_text: set[str] = set()
+    duplicates = 0
+    for doc in extracted:
+        if not doc["sections"]:
+            problems.append(f"no usable text after removing site boilerplate {doc['place_id']} {doc['source_url']}")
+            continue
         docs.append(doc)
         key = (doc["place_id"], doc["source_type"])
         new = chunk_document(doc, start=counters[key] + 1)
         counters[key] += len(new)
         for c in new:
+            digest = hashlib.md5(_norm(c["text"]).encode()).hexdigest()
+            if digest in seen_text:      # exact copy of a chunk we already have
+                duplicates += 1
+                continue
+            seen_text.add(digest)
             try:
                 Chunk(**c)
                 chunks.append(c)
             except ValidationError as exc:
                 problems.append(f"invalid chunk {c.get('chunk_id')}: {exc.errors()[0]['msg']}")
+    if duplicates:
+        problems.append(f"info: skipped {duplicates} duplicate chunks")
     return docs, chunks, problems
 
 
