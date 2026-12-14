@@ -3,7 +3,6 @@
 
 import re
 
-
 _REFS = re.compile(
     r"\[(?:\d+|citation needed|note \d+)\]",
     re.IGNORECASE,
