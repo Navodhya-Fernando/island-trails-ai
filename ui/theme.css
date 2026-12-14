@@ -1,0 +1,97 @@
+/* Island Trails - Custom frontend styling */
+
+.gradio-container {
+    width: 100% !important;
+    max-width: 1440px !important;
+    margin: 0 auto !important;
+    padding: 24px !important;
+    box-sizing: border-box !important;
+}
+
+/* Application header */
+
+#app-header {
+    background: linear-gradient(
+        135deg,
+        #123d32,
+        #176b4d
+    );
+    padding: 28px;
+    border-radius: 18px;
+    margin-bottom: 16px;
+}
+
+#app-header h1 {
+    color: #ffffff !important;
+    font-size: 32px !important;
+    font-weight: 700;
+}
+
+#app-header p {
+    color: #d1fae5 !important;
+    font-size: 16px;
+}
+
+/* Chat panel */
+
+#travel-chatbot {
+    border: 1px solid var(--border-color-primary);
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+/* Sources panel */
+
+#sources-container {
+    background: var(--block-background-fill);
+    border: 1px solid var(--border-color-primary);
+    border-radius: 16px;
+    padding: 20px;
+}
+
+#sources-container a {
+    color: #10b981 !important;
+    font-weight: 600;
+}
+
+/* Send button */
+
+#send-button {
+    background: #176b4d !important;
+    color: #ffffff !important;
+    border-radius: 12px !important;
+    font-weight: 600;
+}
+
+#send-button:hover {
+    background: #123d32 !important;
+}
+
+/* Mobile responsiveness */
+
+@media (max-width: 768px) {
+    .gradio-container {
+        padding: 12px !important;
+    }
+
+    #app-header {
+        padding: 18px;
+    }
+
+    #app-header h1 {
+        font-size: 24px !important;
+    }
+}
+
+/* Refusal message styling */
+
+#travel-chatbot .message.bot:has(strong:first-child) {
+    background: rgba(245, 158, 11, 0.10) !important;
+    border: 1px solid #d97706 !important;
+    border-left: 4px solid #f59e0b !important;
+    border-radius: 12px !important;
+}
+
+#travel-chatbot .message.bot:has(strong:first-child) strong {
+    color: #f59e0b !important;
+}
