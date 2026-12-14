@@ -201,8 +201,13 @@ def _existing(link: SourceLink) -> Path | None:
 
 
 def fetch_one(session: requests.Session, link: SourceLink, refresh: bool = False) -> FetchResult:
-    base = dict(place_id=link.place_id, place_name=link.place_name, province=link.province,
-                url=link.url, source_type=link.source_type)
+    base = {
+        "place_id": link.place_id,
+        "place_name": link.place_name,
+        "province": link.province,
+        "url": link.url,
+        "source_type": link.source_type,
+    }
     cached = None if refresh else _existing(link)
     if cached and cached.suffix == ".html" and visible_chars(cached.read_bytes()) < MIN_VISIBLE_CHARS:
         cached = None  # an empty JavaScript shell from an earlier run: fetch again (and render)
