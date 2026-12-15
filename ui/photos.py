@@ -78,19 +78,29 @@ def photo_block(place_ids: list[str], photos: dict[str, dict] | None = None) -> 
     return f"{images}\n*{label}: {credits}, via Wikimedia Commons*\n\n"
 
 
-def answer_photo(sources: list[dict]) -> str:
-    """The photo of the place the answer leans on most (its first source)."""
+def _new_ids(place_ids: list[str], history: list[dict] | None) -> list[str]:
+    """Places whose photo has not been shown yet in this chat."""
+    photos = load_photos()
+    shown = " ".join(str(m.get("content", "")) for m in (history or [])
+                     if m.get("role") == "assistant")
+    return [pid for pid in place_ids
+            if pid in photos and _md_url(photos[pid]["url"]) not in shown]
+
+
+def answer_photo(sources: list[dict], history: list[dict] | None = None) -> str:
+    """The photo of the place the answer leans on most (its first source),
+    only the first time that place comes up in the chat."""
     if not sources:
         return ""
-    return photo_block([place_id_of(str(sources[0].get("chunk_id", "")))])
+    return photo_block(_new_ids([place_id_of(str(sources[0].get("chunk_id", "")))], history))
 
 
-def route_photos(route: dict | None) -> str:
-    """Small photos of a route's stops, in visiting order."""
+def route_photos(route: dict | None, history: list[dict] | None = None) -> str:
+    """Small photos of a route's stops not shown before, in visiting order."""
     if not route:
         return ""
-    ids = [s["place_id"] for s in route.get("stops", [])][:MAX_ROUTE_PHOTOS]
-    return photo_block(ids)
+    ids = [s["place_id"] for s in route.get("stops", [])]
+    return photo_block(_new_ids(ids, history)[:MAX_ROUTE_PHOTOS])
 
 
 def strip_photos(content: str) -> str:

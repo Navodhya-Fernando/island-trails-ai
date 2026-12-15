@@ -201,3 +201,51 @@ def test_no_rewrite_without_history_and_failed_rewrite_is_ignored():
     client.post("/ask", json={"question": "Sigiriya opening hours?",
                               "history": [{"role": "user", "content": "hi"}]})
     assert calls[-1]["query"] == "Sigiriya opening hours?"
+
+
+def _offline_directions(monkeypatch):
+    from app import directions, main
+    from app import route as rt
+
+    _offline_routes(monkeypatch)
+    places = main.load_places()
+    colombo = rt.Stop(place_id="START", place_name="Colombo", province="",
+                      lat=6.9271, lon=79.8612)
+    monkeypatch.setattr(directions, "load_places", lambda: places)
+    monkeypatch.setattr(directions, "geocode",
+                        lambda name: colombo if name.lower() == "colombo" else None)
+
+
+def test_directions_asks_for_starting_point_then_routes(monkeypatch):
+    _offline_directions(monkeypatch)
+    client = _client()
+    first = client.post("/ask", json={"question": "How do I get to Sigiriya?"}).json()
+    assert first["refused"] is False and first["route"] is None
+    assert first["tool_calls"][-1]["name"] == "ask_starting_point"
+    assert "Where are you starting from?" in first["answer"]
+    assert calls == []                      # no document search for this step
+
+    history = [{"role": "user", "content": "How do I get to Sigiriya?"},
+               {"role": "assistant", "content": first["answer"]}]
+    second = client.post("/ask", json={"question": "I'm staying in Colombo",
+                                       "history": history}).json()
+    assert [s["place_name"] for s in second["route"]["stops"]] == ["Colombo", "Sigiriya"]
+    assert [t["name"] for t in second["tool_calls"]] == ["find_location", "plan_route"]
+
+
+def test_directions_with_from_routes_straight_away(monkeypatch):
+    _offline_directions(monkeypatch)
+    body = _client().post("/ask", json={
+        "question": "How do I get to Sigiriya from Colombo?"}).json()
+    assert [s["place_name"] for s in body["route"]["stops"]] == ["Colombo", "Sigiriya"]
+
+
+def test_unknown_starting_point_asks_again(monkeypatch):
+    _offline_directions(monkeypatch)
+    client = _client()
+    first = client.post("/ask", json={"question": "How do I get to Sigiriya?"}).json()
+    history = [{"role": "user", "content": "How do I get to Sigiriya?"},
+               {"role": "assistant", "content": first["answer"]}]
+    body = client.post("/ask", json={"question": "Atlantis", "history": history}).json()
+    assert body["route"] is None and "couldn't find" in body["answer"]
+    assert "Where are you starting from?" in body["answer"]

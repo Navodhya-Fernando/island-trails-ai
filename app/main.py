@@ -29,6 +29,13 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
+from app.directions import (
+    ask_origin_text,
+    is_directions_question,
+    origin_in_question,
+    pending_destination,
+    resolve_origin,
+)
 from app.llm.answer import generate_answer
 from app.llm.extractive import extractive_answer
 from app.llm.rewrite import rewrite_question
@@ -174,7 +181,7 @@ def _resolve_places(names: list[str]) -> list:
 
 
 def _route_answer(stops: list) -> AskResponse:
-    route = plan_route(stops)
+    route = plan_route(stops)       # always starts at stops[0]
     summary = (f"{len(route.stops)} stops, {route.distance_km:g} km, "
                f"{round(route.duration_min)} min ({route.method})")
     return AskResponse(
@@ -184,6 +191,28 @@ def _route_answer(stops: list) -> AskResponse:
                              result_summary=summary)],
         route=route,
     )
+
+
+def _directions_answer(start_text: str, destinations: list) -> AskResponse:
+    """Route from what the traveller typed (a town, an area, one of our places)."""
+    start, how = resolve_origin(start_text)
+    destination = destinations[-1]
+    if start is None:
+        return AskResponse(
+            # the question stays on its own line so the next reply is still read as a start
+            answer=(f"I couldn't find \"{start_text.strip()}\" on the map.\n\n"
+                    + ask_origin_text(destination)),
+            tool_calls=[ToolCall(name="find_location", arguments={"text": start_text},
+                                 result_summary="not found in Sri Lanka")],
+        )
+    stops = [d for d in destinations if d.place_id != start.place_id]
+    if not stops:
+        return AskResponse(answer=f"You're already at **{destination.place_name}**! Enjoy it.")
+    response = _route_answer([start, *stops])
+    response.tool_calls.insert(0, ToolCall(
+        name="find_location", arguments={"text": start_text},
+        result_summary=f"{start.place_name} ({how}): {start.lat:.4f}, {start.lon:.4f}"))
+    return response
 
 
 @app.post("/route", response_model=Route)
@@ -219,7 +248,34 @@ def ask(
     rewrite: Annotated[RewriteFn, Depends(get_rewriter)],
 ) -> AskResponse:
     started = time.perf_counter()
+
+    # 1. Guide Aiya asked "where are you starting from?": this message is the answer.
+    destination = pending_destination(request.history)
+    if destination is not None:
+        response = _directions_answer(request.question, [destination])
+        response.latency_ms = round((time.perf_counter() - started) * 1000)
+        return response
+
     question, tool_calls = _standalone_question(request, rewrite)
+
+    # 2. "How do I get to Sigiriya?" -> ask where they start, or route straight away
+    #    when the question already says "from ...".
+    if is_directions_question(question):
+        targets = find_places(question)
+        if targets:
+            start = origin_in_question(question)
+            if start:
+                response = _directions_answer(start, targets)
+            else:
+                response = AskResponse(
+                    answer=ask_origin_text(targets[-1]),
+                    tool_calls=[ToolCall(name="ask_starting_point",
+                                         arguments={"destination": targets[-1].place_name},
+                                         result_summary="asked where the traveller starts")],
+                )
+            response.tool_calls = tool_calls + response.tool_calls
+            response.latency_ms = round((time.perf_counter() - started) * 1000)
+            return response
 
     if is_route_question(question):
         stops = find_places(question)

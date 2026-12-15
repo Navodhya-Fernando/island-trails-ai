@@ -156,6 +156,11 @@ def find_places(text: str, places: dict[str, Stop] | None = None) -> list[Stop]:
     return [places[pid] for pid, _ in sorted(first_seen.items(), key=lambda x: x[1])]
 
 
+def in_sri_lanka_bounds(lat: float, lon: float) -> bool:
+    """Sri Lanka with a little sea around it."""
+    return 5.7 <= lat <= 10.0 and 79.4 <= lon <= 82.1
+
+
 def is_route_question(text: str) -> bool:
     return bool(ROUTE_WORDS.search(text))
 

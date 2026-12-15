@@ -73,6 +73,12 @@ tool (`app/route.py`) instead of document search: the best driving order with di
 times, a `plan_route` entry in `tool_calls`, and a `route` the UI draws on a live map. Short
 names work too ("Kandy", "Galle", "Ella", "Dambulla").
 
+**Directions.** "How do I get to Sigiriya?" (or a follow-up like "How do I get there?") makes
+Guide අයියා ask where the traveller is starting from. The reply ("I'm staying in Negombo") is looked
+up among our places or on OpenStreetMap (Nominatim, free, no key) and the route is drawn on the
+map (`app/directions.py`). "How do I get to Sigiriya from Colombo?" routes straight away. The API
+stays stateless: it recognises its own question in the chat history.
+
 - `POST /route` takes `{"places": ["CEN-01", "Sigiriya", ...]}` (ids or names, first is the start).
 - Road distances come from the free OSRM service (OpenStreetMap roads, no key). If it cannot be
   reached, the order and times are estimated from straight-line distances, and the answer says so.

@@ -102,3 +102,20 @@ def test_source_card_shows_place_thumbnail(monkeypatch):
                                      "title": "Sigiriya", "section": "Intro",
                                      "source_url": "https://en.wikipedia.org/wiki/Sigiriya"}])
     assert "it-thumb" in html and "upload.wikimedia.org/s.jpg" in html and "Wrobell" in html
+
+
+def test_photo_shown_only_the_first_time(monkeypatch):
+    from ui import photos as ph
+
+    store = {"CEN-05": {"name": "Sigiriya", "url": "https://upload.wikimedia.org/s_(1).jpg",
+                        "page": "", "author": "W", "licence": "CC0"}}
+    monkeypatch.setattr(ph, "load_photos", lambda: store)
+    sources = [{"chunk_id": "CEN-05-wikipedia-001"}]
+    first = ph.answer_photo(sources, [])
+    assert first.startswith("![Sigiriya]")
+    history = [{"role": "user", "content": "What is special about Sigiriya?"},
+               {"role": "assistant", "content": first + "Sigiriya is a rock [1]."}]
+    assert ph.answer_photo(sources, history) == ""
+    route = {"stops": [{"place_id": "START"}, {"place_id": "CEN-05"}]}
+    assert ph.route_photos(route, history) == ""
+    assert ph.route_photos(route, []).startswith("![Sigiriya]")
