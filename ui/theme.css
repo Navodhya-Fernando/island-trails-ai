@@ -288,13 +288,14 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
   #it-guide-box { display: none !important; }
 
   /* chat window fills the screen below the header and pills */
-  #it-center { height: calc(100dvh - 140px) !important; min-height: 420px; padding: 0 10px 10px !important; }
+  #it-main > #it-center { height: calc(100dvh - 140px) !important; min-height: 420px; padding: 0 10px 10px !important; }
   .it-titlebar { height: 36px; }
   #it-chat .placeholder h2 { font-size: 26px; }
   #it-chat { --chatbot-text-size: 16px; }
   #it-chat .avatar-container { width: 36px !important; height: 36px !important; min-width: 36px; }
   .it-chip { font-size: 14px !important; padding: 5px 12px !important; }
-  #it-send, #it-clear { min-width: 0 !important; padding: 0 14px !important; font-size: 15px !important; }
+  #it-composer > .block { flex: 1 1 0 !important; min-width: 0 !important; }
+  #it-send, #it-clear { flex: none !important; width: auto !important; min-width: 0 !important; padding: 0 14px !important; font-size: 15px !important; }
 
   #it-side-col { overflow: visible; padding: 12px !important; }
 }
