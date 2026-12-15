@@ -1,12 +1,20 @@
+"""Gradio frontend for the Island Trails Travel Assistant.
 
-"""Gradio frontend for the Island Trails Travel Assistant."""
+Run:  python -m ui.app   (then open http://127.0.0.1:7860)
+The whole screen fits the browser window; only the conversation and source list scroll.
+"""
+
+from __future__ import annotations
 
 from pathlib import Path
 
 import gradio as gr
 
 from app.schemas import PROVINCES, AskRequest
-from ui.api_client import api_url, ask_backend, using_mock
+from ui import guide
+from ui.api_client import ask_backend, using_mock
+from ui.components import header_html, sources_html, window_bar
+from ui.regions import region_css, wall_html
 
 try:  # read API_URL / USE_MOCK_API from .env when python-dotenv is installed
     from dotenv import load_dotenv
@@ -15,248 +23,162 @@ except ImportError:
 if load_dotenv is not None:
     load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
+ALL = "ALL"
+# The glass look is designed for light mode; switch Gradio to it on first load.
+FORCE_LIGHT_JS = """() => {
+  const u = new URL(window.location.href);
+  if (u.searchParams.get('__theme') !== 'light') {
+    u.searchParams.set('__theme', 'light');
+    window.location.replace(u.href);
+  }
+}"""
+REFUSED_PREFIX = "**Not in my documents.** "
+EXAMPLES = [
+    "What is special about Sigiriya?",
+    "How do I get to Nine Arches Bridge?",
+    "When is the Kandy Esala Perahera?",
+]
+CHAT_PLACEHOLDER = (
+    "## ආයුබෝවන්! I'm Guide අයියා.\n"
+    "Ask me about a temple, a beach, a national park or a hill-country town. "
+    "Pick a region and I'll keep to that part of the island."
+)
+
 
 def create_theme() -> gr.themes.Base:
-    """Create the Island Trails visual theme."""
-
-    return gr.themes.Soft(
+    """Light theme; colours and type are finished in theme.css."""
+    return gr.themes.Base(
         primary_hue="emerald",
-        secondary_hue="teal",
-        neutral_hue="slate",
-        font=["Inter", "Arial", "sans-serif"],
-        radius_size="lg",
-        spacing_size="md",
+        neutral_hue="stone",
+        font=[gr.themes.GoogleFont("Figtree"), "system-ui", "sans-serif"],
+        radius_size="md",
     )
 
 
-
-
-def format_sources(sources: list[dict]) -> str:
-    """Convert source records into readable Markdown."""
-
-    if not sources:
-        return "No supporting sources available."
-
-    sections = []
-
-    for source in sources:
-        sections.append(
-            f"### [{source['n']}] {source['title']}\n"
-            f"**Place:** {source['place_name']}\n\n"
-            f"**Section:** {source['section']}\n\n"
-            f"[View source]({source['source_url']})"
-        )
-
-    return "\n\n---\n\n".join(sections)
-
-
-def format_tool_calls(tool_calls: list[dict]) -> str:
-    """Convert tool-call records into readable Markdown."""
-
-    if not tool_calls:
-        return "No tool calls were made."
-
-    sections = []
-
-    for tool in tool_calls:
-        sections.append(
-            f"### {tool['name']}\n"
-            f"**Arguments:** `{tool['arguments']}`\n\n"
-            f"**Result:** {tool['result_summary']}"
-        )
-
-    return "\n\n---\n\n".join(sections)
-
-
-
-def respond(
-    question: str,
-    history: list[dict],
-    province: str,
-) -> tuple:
-    """Send a question to the backend (or the mock) and update the UI."""
-
-    question = question.strip()
-    history = history or []
-
-    if not question:
-        return "", history, gr.skip(), gr.skip()
-
-    clean_history = [
-        {
-            "role": message["role"],
-            "content": message["content"].removeprefix(
-                "⚠️ **Information unavailable**\n\n"
-            ) if message["role"] == "assistant"
-            else message["content"],
-        }
-        for message in history
+def region_choices() -> list[tuple[str, str]]:
+    return [("All of Sri Lanka", ALL)] + [
+        (name, code) for code, name in PROVINCES.items() if code != "GEN"
     ]
+
+
+def _strip_prefix(message: dict) -> dict:
+    content = message["content"]
+    if message["role"] == "assistant" and isinstance(content, str):
+        content = content.removeprefix(REFUSED_PREFIX)
+    return {"role": message["role"], "content": content}
+
+
+def respond(question: str, history: list[dict], province: str):
+    """Show the question at once, then the answer, its sources and Guide Aiya's reaction."""
+    question = (question or "").strip()
+    history = history or []
+    if not question:
+        yield "", history, gr.skip(), gr.skip()
+        return
+
+    pending = history + [{"role": "user", "content": question}]
+    yield "", pending, gr.skip(), guide.thinking()
 
     request = AskRequest(
         question=question,
-        history=clean_history,
-        province=None if province == "All Provinces" else province,
+        history=[_strip_prefix(m) for m in history],
+        province=None if province in (None, "", ALL) else province,
     )
-
     response = ask_backend(request)
 
     answer = response["answer"]
-
     if response["refused"]:
-        answer = (
-            "⚠️ **Information unavailable**\n\n"
-            f"{answer}"
-        )
+        answer = REFUSED_PREFIX + answer
+    final = pending + [{"role": "assistant", "content": answer}]
+    yield (
+        "",
+        final,
+        sources_html(response["sources"], response["tool_calls"]),
+        guide.answered(response["refused"]),
+    )
 
-    updated_history = history + [
-        {"role": "user", "content": question},
-        {"role": "assistant", "content": answer},
-    ]
 
-    sources_text = format_sources(response["sources"])
-    tool_calls_text = format_tool_calls(response["tool_calls"])
+def clear_all():
+    return "", [], sources_html([]), guide.ready()
 
-    return "", updated_history, sources_text, tool_calls_text
+
+def change_region(code: str):
+    return wall_html(code), guide.guide_html("waving", guide.region_message(code))
+
+
+def _fill(text: str):
+    return lambda: text
 
 
 def build_app() -> gr.Blocks:
-    """Create the Gradio chat interface."""
-
-    css_path = Path(__file__).with_name("theme.css")
+    css = Path(__file__).with_name("theme.css").read_text(encoding="utf-8")
+    css += region_css() + guide.guide_css()
+    avatar = guide.GUIDE_DIR / "avatar.png"
 
     with gr.Blocks(
-        title="Island Trails",
+        title="Guide අයියා · Island Trails",
         theme=create_theme(),
-        css=css_path.read_text(encoding="utf-8"),
+        css=css,
+        fill_height=True,
+        fill_width=True,
+        js=FORCE_LIGHT_JS,
     ) as demo:
-        gr.Markdown(
-            "# Island Trails Travel Assistant\n\n"
-            "Discover Sri Lanka with AI.",
-            elem_id="app-header",
-        )
-        gr.Markdown(
-            "**Mock mode — development preview**" if using_mock()
-            else f"Connected to the backend at {api_url()}"
-        )
+        wall = gr.HTML(wall_html(ALL), elem_classes="it-bare")
+        gr.HTML(header_html(using_mock()), elem_classes="it-bare")
 
-        province = gr.Dropdown(
-            choices=[("All Provinces", "All Provinces")] + [
-                (name, code)
-                for code, name in PROVINCES.items()
-                if code != "GEN"
-            ],
-            value="All Provinces",
-            label="Province",
-        
-        
-        )
+        with gr.Row(elem_id="it-main"):
+            with gr.Column(scale=0, min_width=240, elem_id="it-left"):
+                province = gr.Radio(
+                    choices=region_choices(),
+                    value=ALL,
+                    label="Regions",
+                    elem_id="it-regions",
+                )
+                guide_panel = gr.HTML(guide.welcome(), elem_classes="it-bare",
+                                      elem_id="it-guide-box")
 
-        with gr.Row():  
-            with gr.Column(scale=3):
+            with gr.Column(scale=5, min_width=420, elem_id="it-center"):
+                gr.HTML(window_bar("Chat with Guide අයියා"), elem_classes="it-bare")
                 chatbot = gr.Chatbot(
                     type="messages",
-                    label="Island Trails Chat",
-                    height=400,
+                    show_label=False,
                     allow_tags=False,
-                    elem_id="travel-chatbot",
+                    elem_id="it-chat",
+                    placeholder=CHAT_PLACEHOLDER,
+                    avatar_images=(None, str(avatar)),
                 )
-
-            with gr.Column(
-                scale=2,
-                elem_id="sources-container",
-            ):
-                gr.Markdown("## Sources")
-
-                sources_panel = gr.Markdown(
-                    value="No supporting sources available."
-                )
-
-                with gr.Accordion("Tool Calls", open=False):
-                    tool_calls_panel = gr.Markdown(
-                        value="No tool calls were made."
+                with gr.Row(elem_id="it-chips"):
+                    chips = [gr.Button(t, size="sm", elem_classes="it-chip")
+                             for t in EXAMPLES]
+                with gr.Row(elem_id="it-composer"):
+                    question = gr.Textbox(
+                        placeholder="Ask Guide අයියා anything…",
+                        show_label=False,
+                        container=False,
+                        lines=1,
+                        max_lines=3,
+                        scale=8,
+                        autofocus=True,
                     )
+                    send = gr.Button("Ask", variant="primary", scale=0, elem_id="it-send")
+                    clear = gr.Button("New chat", scale=0, elem_id="it-clear")
 
-        
+            with gr.Column(scale=2, min_width=280, elem_id="it-side-col"):
+                sources_panel = gr.HTML(sources_html([]), elem_classes="it-bare")
 
-        with gr.Row():
-            question = gr.Textbox(
-                placeholder="Ask about a tourist attraction...",
-                label="Your question",
-                scale=4,
-            )
-
-            send = gr.Button(
-                "Send",
-                variant="primary",
-                scale=1,
-                elem_id="send-button",
-            )
-
-        clear = gr.Button("Clear conversation")
-
-
-        send.click(
-            fn=respond,
-            inputs=[question, chatbot, province],
-            outputs=[
-                question,
-                chatbot,
-                sources_panel,
-                tool_calls_panel,
-            ],
-        )
-
-        question.submit(
-            fn=respond,
-            inputs=[question, chatbot, province],
-            outputs=[
-                question,
-                chatbot,
-                sources_panel,
-                tool_calls_panel,
-            ],
-        )
-
-
-        
-        clear.click(
-            fn=lambda: (
-                "",
-                [],
-                "No supporting sources available.",
-                "No tool calls were made.",
-            ),
-            outputs=[
-                question,
-                chatbot,
-                sources_panel,
-                tool_calls_panel,
-            ],
-        )
-
-
-
-        chatbot.clear(
-            fn=lambda: (
-                "",
-                "No supporting sources available.",
-                "No tool calls were made.",
-            ),
-            outputs=[
-                question,
-                sources_panel,
-                tool_calls_panel,
-            ],
-        )
-
-
+        outputs = [question, chatbot, sources_panel, guide_panel]
+        io = {"fn": respond, "inputs": [question, chatbot, province], "outputs": outputs}
+        province.change(change_region, inputs=province, outputs=[wall, guide_panel],
+                        show_progress="hidden")
+        send.click(**io, show_progress="hidden")
+        question.submit(**io, show_progress="hidden")
+        for chip, text in zip(chips, EXAMPLES, strict=True):
+            chip.click(_fill(text), outputs=question).then(**io, show_progress="hidden")
+        clear.click(clear_all, outputs=outputs)
+        chatbot.clear(clear_all, outputs=outputs)
 
     return demo
 
 
 if __name__ == "__main__":
-    build_app().launch(
-        server_name="127.0.0.1",
-        server_port=7860,
-    )
+    build_app().launch(server_name="127.0.0.1", server_port=7860)
