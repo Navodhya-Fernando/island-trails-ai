@@ -1,6 +1,6 @@
 """How the UI talks to the backend.
 
-Set API_URL (for example in .env: API_URL=http://localhost:8000) to use the real
+Set API_URL (for example in .env: API_URL=http://127.0.0.1:8010) to use the real
 FastAPI backend (app/main.py). Without API_URL, or with USE_MOCK_API=1, the UI uses
 the mock in ui/mock_api.py, so the screen can be worked on without the backend.
 """
