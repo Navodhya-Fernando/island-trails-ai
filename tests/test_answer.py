@@ -114,7 +114,7 @@ def test_at_most_three_sources(monkeypatch):
     assert [source.n for source in resp.sources] == [1, 2, 3]
 
 
-def test_uncited_sentence_is_rejected(monkeypatch):
+def test_uncited_sentence_is_dropped_not_shown(monkeypatch):
     hits = [_hit("x", "Sigiriya is a rock fortress.")]
 
     monkeypatch.setattr(
@@ -127,8 +127,36 @@ def test_uncited_sentence_is_rejected(monkeypatch):
 
     resp = generate_answer("Tell me about Sigiriya", hits)
 
-    assert resp.refused
-    assert resp.answer == REFUSAL
+    assert not resp.refused
+    assert resp.answer == "Sigiriya is a rock fortress [1]."
+    assert "gardens" not in resp.answer
+
+
+def test_only_uncited_text_is_a_refusal(monkeypatch):
+    hits = [_hit("x", "Sigiriya is a rock fortress.")]
+    monkeypatch.setattr(answer_module, "_generate_with_groq",
+                        lambda *args, **kwargs: "Sigiriya is lovely. It has gardens.")
+
+    resp = generate_answer("Tell me about Sigiriya", hits)
+
+    assert resp.refused and resp.answer == REFUSAL
+
+
+def test_typical_model_formatting_is_accepted(monkeypatch):
+    hits = [_hit("a", "Galle Fort has ramparts."), _hit("b", "It has a lighthouse.")]
+    monkeypatch.setattr(answer_module, "_generate_with_groq", lambda *args, **kwargs: (
+        "**What to see at Galle Fort**\n\n"
+        "- Walk the ramparts at sunset [1].\n"
+        "- Visit the lighthouse, which faces the ocean [1, 2].\n\n"
+        "Enjoy your trip!"
+    ))
+
+    resp = generate_answer("What can I see at Galle Fort?", hits)
+
+    assert not resp.refused
+    assert "What to see" not in resp.answer and "Enjoy" not in resp.answer
+    assert "- Walk the ramparts at sunset [1]." in resp.answer
+    assert "[1][2]" in resp.answer and len(resp.sources) == 2
 
 
 def test_invalid_citation_is_rejected(monkeypatch):
