@@ -1,6 +1,7 @@
 """Gradio frontend for the Island Trails Travel Assistant.
 
 Run:  python -m ui.app   (then open http://127.0.0.1:7860)
+The whole screen fits the browser window; only the conversation and source list scroll.
 """
 
 from __future__ import annotations
@@ -11,14 +12,7 @@ import gradio as gr
 
 from app.schemas import PROVINCES, AskRequest
 from ui.api_client import ask_backend, using_mock
-from ui.components import (
-    ASSETS,
-    backdrop_html,
-    header_html,
-    intro_html,
-    sources_html,
-    tool_calls_html,
-)
+from ui.components import ASSETS, header_html, sources_html
 
 try:  # read API_URL / USE_MOCK_API from .env when python-dotenv is installed
     from dotenv import load_dotenv
@@ -36,31 +30,23 @@ EXAMPLES = [
     "When is the Esala Perahera in Kandy?",
 ]
 CHAT_PLACEHOLDER = (
-    "### Ayubowan! 🌴\n"
-    "Ask about a place, a route or the best time to visit. "
-    "Every answer lists the sources it used."
+    "## Ayubowan\n"
+    "Ask about a temple, a beach, a national park or a hill-country town. "
+    "Pick a region on the left to keep answers to one part of the island."
 )
 
 
 def create_theme() -> gr.themes.Base:
-    """Glass theme: transparent blocks over the photo backdrop (see theme.css)."""
-    return gr.themes.Soft(
-        primary_hue="teal",
-        secondary_hue="amber",
-        neutral_hue="slate",
-        font=[gr.themes.GoogleFont("Plus Jakarta Sans"), "system-ui", "sans-serif"],
-        radius_size="lg",
-    ).set(
-        body_background_fill="transparent",
-        body_background_fill_dark="transparent",
-        block_background_fill="transparent",
-        block_background_fill_dark="transparent",
-        body_text_color="#f1f5f4",
-        body_text_color_dark="#f1f5f4",
+    """Light theme; colours and type are finished in theme.css."""
+    return gr.themes.Base(
+        primary_hue="emerald",
+        neutral_hue="stone",
+        font=[gr.themes.GoogleFont("Figtree"), "system-ui", "sans-serif"],
+        radius_size="md",
     )
 
 
-def province_choices() -> list[tuple[str, str]]:
+def region_choices() -> list[tuple[str, str]]:
     return [("All of Sri Lanka", ALL)] + [
         (name, code) for code, name in PROVINCES.items() if code != "GEN"
     ]
@@ -74,15 +60,15 @@ def _strip_prefix(message: dict) -> dict:
 
 
 def respond(question: str, history: list[dict], province: str):
-    """Show the question at once, then the answer, its sources and tool calls."""
+    """Show the question at once, then the answer and its sources."""
     question = (question or "").strip()
     history = history or []
     if not question:
-        yield "", history, gr.skip(), gr.skip()
+        yield "", history, gr.skip()
         return
 
     pending = history + [{"role": "user", "content": question}]
-    yield "", pending, gr.skip(), gr.skip()
+    yield "", pending, gr.skip()
 
     request = AskRequest(
         question=question,
@@ -95,16 +81,11 @@ def respond(question: str, history: list[dict], province: str):
     if response["refused"]:
         answer = REFUSED_PREFIX + answer
     final = pending + [{"role": "assistant", "content": answer}]
-    yield (
-        "",
-        final,
-        sources_html(response["sources"]),
-        tool_calls_html(response["tool_calls"]),
-    )
+    yield "", final, sources_html(response["sources"], response["tool_calls"])
 
 
 def clear_all():
-    return "", [], sources_html([]), tool_calls_html([])
+    return "", [], sources_html([])
 
 
 def _fill(text: str):
@@ -119,67 +100,59 @@ def build_app() -> gr.Blocks:
         title="Island Trails · Sri Lanka travel assistant",
         theme=create_theme(),
         css=css,
-        head='<meta name="theme-color" content="#06181a">',
-        fill_width=False,
+        fill_height=True,
+        fill_width=True,
     ) as demo:
-        gr.HTML(backdrop_html())
-        gr.HTML(header_html(using_mock()))
-        gr.HTML(intro_html())
+        gr.HTML(header_html(using_mock()), elem_classes="it-bare")
 
-        province = gr.Radio(
-            choices=province_choices(),
-            value=ALL,
-            show_label=False,
-            container=False,
-            elem_id="it-provinces",
-        )
+        with gr.Row(elem_id="it-main"):
+            with gr.Column(scale=0, min_width=210, elem_id="it-regions-col"):
+                province = gr.Radio(
+                    choices=region_choices(),
+                    value=ALL,
+                    label="Regions",
+                    elem_id="it-regions",
+                )
 
-        with gr.Row(elem_id="it-main", equal_height=True):
-            with gr.Column(scale=3, elem_id="it-chat-panel"):
+            with gr.Column(scale=5, min_width=420, elem_id="it-center"):
                 chatbot = gr.Chatbot(
                     type="messages",
                     show_label=False,
-                    height=470,
                     allow_tags=False,
                     elem_id="it-chat",
                     placeholder=CHAT_PLACEHOLDER,
                     avatar_images=(None, str(logo)) if logo.exists() else None,
                 )
-            with gr.Column(scale=2, elem_id="it-side-panel"):
-                gr.HTML('<h3 class="it-side-title">Sources</h3>')
-                sources_panel = gr.HTML(sources_html([]))
-                with gr.Accordion("Tools used", open=False, elem_id="it-tools"):
-                    tool_calls_panel = gr.HTML(tool_calls_html([]))
+                with gr.Row(elem_id="it-chips"):
+                    chips = [gr.Button(t, size="sm", elem_classes="it-chip")
+                             for t in EXAMPLES]
+                with gr.Row(elem_id="it-composer"):
+                    question = gr.Textbox(
+                        placeholder="Ask a question, e.g. Is Adam's Peak hard to climb?",
+                        show_label=False,
+                        container=False,
+                        lines=1,
+                        max_lines=3,
+                        scale=8,
+                        autofocus=True,
+                    )
+                    send = gr.Button("Ask", variant="primary", scale=0, elem_id="it-send")
+                    clear = gr.Button("New chat", scale=0, elem_id="it-clear")
 
-        with gr.Row(elem_id="it-chips"):
-            chips = [
-                gr.Button(text, size="sm", elem_classes="it-chip") for text in EXAMPLES
-            ]
-
-        with gr.Row(elem_id="it-composer"):
-            question = gr.Textbox(
-                placeholder="Ask about Sri Lanka… e.g. Is Adam's Peak hard to climb?",
-                show_label=False,
-                container=False,
-                lines=1,
-                max_lines=3,
-                scale=8,
-                autofocus=True,
-            )
-            send = gr.Button("➤", variant="primary", scale=0, elem_id="it-send")
-            clear = gr.Button("Clear", scale=0, elem_id="it-clear")
+            with gr.Column(scale=2, min_width=280, elem_id="it-side-col"):
+                sources_panel = gr.HTML(sources_html([]), elem_classes="it-bare")
 
         io = {
             "fn": respond,
             "inputs": [question, chatbot, province],
-            "outputs": [question, chatbot, sources_panel, tool_calls_panel],
+            "outputs": [question, chatbot, sources_panel],
         }
         send.click(**io)
         question.submit(**io)
         for chip, text in zip(chips, EXAMPLES, strict=True):
             chip.click(_fill(text), outputs=question).then(**io)
-        clear.click(clear_all, outputs=[question, chatbot, sources_panel, tool_calls_panel])
-        chatbot.clear(clear_all, outputs=[question, chatbot, sources_panel, tool_calls_panel])
+        clear.click(clear_all, outputs=[question, chatbot, sources_panel])
+        chatbot.clear(clear_all, outputs=[question, chatbot, sources_panel])
 
     return demo
 
