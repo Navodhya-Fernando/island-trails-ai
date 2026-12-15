@@ -41,7 +41,7 @@ EXAMPLES = [
 CHAT_PLACEHOLDER = (
     "## ආයුබෝවන්! I'm Guide අයියා.\n"
     "Ask me about a temple, a beach, a national park or a hill-country town. "
-    "Pick a region on the left and I'll keep to that part of the island."
+    "Pick a region and I'll keep to that part of the island."
 )
 
 

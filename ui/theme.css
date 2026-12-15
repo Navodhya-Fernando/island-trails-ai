@@ -265,52 +265,76 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
-/* ---- tablets and small laptops: slimmer side columns, roomier chat ---- */
-@media (min-width: 901px) and (max-width: 1280px) {
+/* ---- small laptops: slimmer side columns, roomier chat ---- */
+@media (min-width: 1101px) and (max-width: 1280px) {
   #it-main { gap: 12px !important; }
   #it-main > #it-left { min-width: 196px !important; max-width: 196px; }
   #it-main > #it-side-col { min-width: 230px !important; flex-grow: 1 !important; }
-  #it-main > #it-center { flex-grow: 3 !important; min-width: 0 !important; padding: 0 10px 10px !important; }
+  #it-main > #it-center { flex-grow: 3 !important; min-width: 0 !important; }
   #it-regions label { font-size: 14px !important; padding: 6px 8px !important; }
-  .it-bubble { font-size: 14px; }
   .it-header p { font-size: 14px; }
+}
+
+/* ---- tablets and phones: a grid instead of three columns ----
+   regions become a row of pills, the guide stands beside (tablet) or above (phone)
+   the chat, and the sources move below. */
+@media (max-width: 1100px) {
+  html, body { height: auto; overflow: auto; }
+  .gradio-container { height: auto !important; min-height: 100dvh; overflow: visible !important; padding: 10px !important; }
+  .gradio-container .wrap:has(> .contain), .gradio-container .contain,
+  .gradio-container .contain > .column { height: auto !important; gap: 10px !important; }
+  .it-header p { font-size: 14px; }
+
+  #it-main {
+    display: grid !important; gap: 10px !important; flex: none !important;
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-rows: auto calc(100dvh - var(--it-header-h) - 96px) auto;
+    grid-template-areas: "regions regions" "guide chat" "sources sources";
+  }
+  #it-main > #it-left { display: contents !important; }
+  #it-left > .form { grid-area: regions; min-width: 0 !important; }
+  #it-guide-box { grid-area: guide; display: flex !important; min-height: 0 !important; }
+  #it-main > #it-center { grid-area: chat; height: auto !important; min-width: 0 !important; width: auto !important; }
+  #it-main > #it-side-col { grid-area: sources; height: auto !important; min-width: 0 !important; width: auto !important; overflow: visible; }
+
+  #it-regions { padding: 6px !important; border-radius: 14px !important; }
+  #it-regions > span, #it-regions .block-title, #it-regions [data-testid="block-info"] { display: none !important; }
+  #it-regions .wrap { flex-direction: row !important; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; gap: 6px !important; }
+  #it-regions label {
+    width: auto !important; flex: none !important; white-space: nowrap;
+    padding: 6px 14px !important; border-radius: 999px !important; font-size: 15px !important;
+  }
   .it-chip { font-size: 14px !important; padding: 5px 12px !important; }
   #it-send, #it-clear { min-width: 0 !important; padding: 0 14px !important; font-size: 15px !important; }
   #it-chat .placeholder h2 { font-size: 28px; }
 }
 
-/* ---- phones and small tablets ---- */
-@media (max-width: 900px) {
-  html, body { height: auto; overflow: auto; }
-  .gradio-container { height: auto !important; min-height: 100dvh; overflow: visible !important; padding: 8px !important; }
-  .gradio-container .wrap:has(> .contain), .gradio-container .contain,
-  .gradio-container .contain > .column { height: auto !important; gap: 8px !important; }
+/* ---- phones ---- */
+@media (max-width: 640px) {
+  .gradio-container { padding: 8px !important; }
   .it-header { height: 52px; padding: 0 12px; gap: 10px; }
   .it-avatar { width: 36px; height: 36px; }
   .it-header h1 { font-size: 26px !important; }
   .it-header p { display: none; }
 
-  #it-main { flex-direction: column !important; flex-wrap: nowrap !important; gap: 8px !important; }
-  #it-main > .column { height: auto !important; min-width: 0 !important; width: 100% !important; flex: none !important; }
-
-  /* regions: one row of pills that scrolls sideways */
-  #it-regions { padding: 6px !important; border-radius: 14px !important; }
-  #it-regions > span, #it-regions .block-title, #it-regions [data-testid="block-info"] { display: none !important; }
-  #it-regions .wrap {
-    flex-direction: row !important; flex-wrap: nowrap !important; overflow-x: auto;
-    scrollbar-width: none; gap: 6px !important;
+  #it-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto calc(100dvh - 52px - 50px - 104px - 40px) auto;
+    grid-template-areas: "regions" "guide" "chat" "sources";
+    gap: 8px !important;
   }
-  #it-regions label { width: auto !important; flex: none !important; white-space: nowrap; padding: 6px 12px !important; border-radius: 999px !important; }
-  #it-guide-box { display: none !important; }
-
-  /* chat window fills the screen below the header and pills */
-  #it-main > #it-center { height: calc(100dvh - 140px) !important; min-height: 420px; padding: 0 10px 10px !important; }
+  /* the guide becomes a strip: small figure, speech bubble beside him */
+  #it-guide-box { height: 104px; }
+  .it-guide { flex-direction: row-reverse !important; align-items: flex-end; justify-content: flex-end !important; gap: 4px; }
+  .it-guide-img { flex: 0 0 64px !important; height: 104px; min-height: 0 !important; }
+  .it-bubble { flex: 1 1 auto; margin: 0 0 18px !important; font-size: 14px; padding: 8px 12px; }
+  .it-bubble::after {
+    left: -8px; bottom: 12px; border: 8px solid transparent; border-left: 0; border-right-color: #fff;
+  }
+  #it-main > #it-center { min-height: 360px; padding: 0 10px 10px !important; }
   .it-titlebar { height: 36px; }
-  #it-chat .placeholder h2 { font-size: 26px; }
   #it-chat { --chatbot-text-size: 16px; }
+  #it-chat .placeholder h2 { font-size: 24px; }
   #it-chat .avatar-container { width: 36px !important; height: 36px !important; min-width: 36px; }
-  .it-chip { font-size: 14px !important; padding: 5px 12px !important; }
-  #it-send, #it-clear { flex: none !important; width: auto !important; min-width: 0 !important; padding: 0 14px !important; font-size: 15px !important; }
-
-  #it-side-col { overflow: visible; padding: 12px !important; }
+  #it-side-col { padding: 12px !important; }
 }
