@@ -29,3 +29,15 @@ def test_empty_sources_and_tools():
 def test_header_badge_only_in_mock_mode():
     assert "Demo answers" in c.header_html(True)
     assert "Demo answers" not in c.header_html(False)
+
+
+def test_every_province_has_a_scene_and_colours():
+    from app.schemas import PROVINCES
+    from ui.regions import REGIONS, region_css, scene_html
+
+    for code in [c for c in PROVINCES if c != "GEN"] + ["ALL"]:
+        assert code in REGIONS
+        html = scene_html(code)
+        assert f'data-region="{code}"' in html and "<svg" in html
+    assert scene_html("nonsense").count('data-region="ALL"') == 1
+    assert region_css().count(":has(.it-scene") == len(REGIONS)

@@ -12,16 +12,6 @@ from urllib.parse import urlparse
 
 ASSETS = Path(__file__).with_name("assets")
 
-LOGO_SVG = """<svg class="it-logo" viewBox="0 0 48 48" aria-hidden="true">
-  <rect width="48" height="48" rx="12" fill="#1E4D3A"/>
-  <circle cx="24" cy="21" r="7.5" fill="#E9A13B"/>
-  <path d="M8 30c4-3 8-3 12 0s8 3 12 0 8-3 8-3" fill="none" stroke="#F4F7F4"
-        stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M8 36.5c4-3 8-3 12 0s8 3 12 0 8-3 8-3" fill="none" stroke="#8FC1A9"
-        stroke-width="2.6" stroke-linecap="round"/>
-</svg>"""
-
-
 def place_id_from_chunk(chunk_id: str) -> str:
     """'CEN-01-wikipedia-003' -> 'CEN-01'."""
     parts = chunk_id.split("-")
@@ -30,10 +20,13 @@ def place_id_from_chunk(chunk_id: str) -> str:
 
 def header_html(mock: bool) -> str:
     badge = '<span class="it-badge">Demo answers</span>' if mock else ""
+    avatar = (ASSETS / "guide-aiya.svg").read_text(encoding="utf-8")
     return (
         '<header class="it-header">'
-        f"{LOGO_SVG}<h1>Island Trails</h1>"
-        "<p>Ask about places to visit in Sri Lanka. Every answer shows where it came from.</p>"
+        f'<span class="it-avatar">{avatar}</span>'
+        '<h1 lang="si">Guide <span>අයියා</span></h1>'
+        "<p>Your Sri Lankan travel buddy from Island Trails. "
+        "Every answer shows where it came from.</p>"
         f"{badge}</header>"
     )
 
@@ -74,4 +67,4 @@ def sources_html(sources: list[dict], tool_calls: list[dict] | None = None) -> s
             )
         body = '<ol class="it-sources">' + "".join(items) + "</ol>"
     tools = _tools_html(tool_calls) if tool_calls else ""
-    return f'<div class="it-side"><h2>Sources</h2>{body}{tools}</div>'
+    return f'<div class="it-side"><h2>Where this comes from</h2>{body}{tools}</div>'

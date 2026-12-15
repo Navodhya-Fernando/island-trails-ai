@@ -13,6 +13,7 @@ import gradio as gr
 from app.schemas import PROVINCES, AskRequest
 from ui.api_client import ask_backend, using_mock
 from ui.components import ASSETS, header_html, sources_html
+from ui.regions import region_css, scene_html
 
 try:  # read API_URL / USE_MOCK_API from .env when python-dotenv is installed
     from dotenv import load_dotenv
@@ -25,14 +26,13 @@ ALL = "ALL"
 REFUSED_PREFIX = "**Not in my documents.** "
 EXAMPLES = [
     "What is special about Sigiriya?",
-    "How do I get to Nine Arches Bridge in Ella?",
-    "What can I see at Galle Fort?",
-    "When is the Esala Perahera in Kandy?",
+    "How do I get to Nine Arches Bridge?",
+    "When is the Kandy Esala Perahera?",
 ]
 CHAT_PLACEHOLDER = (
-    "## Ayubowan\n"
-    "Ask about a temple, a beach, a national park or a hill-country town. "
-    "Pick a region on the left to keep answers to one part of the island."
+    "## ආයුබෝවන්! I'm Guide අයියා.\n"
+    "Ask me about a temple, a beach, a national park or a hill-country town. "
+    "Pick a region on the left and I'll keep to that part of the island."
 )
 
 
@@ -94,10 +94,11 @@ def _fill(text: str):
 
 def build_app() -> gr.Blocks:
     css = Path(__file__).with_name("theme.css").read_text(encoding="utf-8")
-    logo = ASSETS / "logo.svg"
+    css += region_css()
+    guide = ASSETS / "guide-aiya.svg"
 
     with gr.Blocks(
-        title="Island Trails · Sri Lanka travel assistant",
+        title="Guide අයියා · Island Trails",
         theme=create_theme(),
         css=css,
         fill_height=True,
@@ -115,20 +116,21 @@ def build_app() -> gr.Blocks:
                 )
 
             with gr.Column(scale=5, min_width=420, elem_id="it-center"):
+                scene = gr.HTML(scene_html("ALL"), elem_classes="it-bare")
                 chatbot = gr.Chatbot(
                     type="messages",
                     show_label=False,
                     allow_tags=False,
                     elem_id="it-chat",
                     placeholder=CHAT_PLACEHOLDER,
-                    avatar_images=(None, str(logo)) if logo.exists() else None,
+                    avatar_images=(None, str(guide)),
                 )
                 with gr.Row(elem_id="it-chips"):
                     chips = [gr.Button(t, size="sm", elem_classes="it-chip")
                              for t in EXAMPLES]
                 with gr.Row(elem_id="it-composer"):
                     question = gr.Textbox(
-                        placeholder="Ask a question, e.g. Is Adam's Peak hard to climb?",
+                        placeholder="Ask Guide අයියා, e.g. Is Adam's Peak hard to climb?",
                         show_label=False,
                         container=False,
                         lines=1,
@@ -147,6 +149,8 @@ def build_app() -> gr.Blocks:
             "inputs": [question, chatbot, province],
             "outputs": [question, chatbot, sources_panel],
         }
+        province.change(scene_html, inputs=province, outputs=scene,
+                        show_progress="hidden")
         send.click(**io)
         question.submit(**io)
         for chip, text in zip(chips, EXAMPLES, strict=True):
