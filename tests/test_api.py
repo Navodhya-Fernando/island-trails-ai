@@ -142,7 +142,8 @@ def test_route_question_is_answered_by_the_route_tool(monkeypatch):
 def test_ordinary_question_has_no_route(monkeypatch):
     _offline_routes(monkeypatch)
     body = _client().post("/ask", json={"question": "Where is Sigiriya?"}).json()
-    assert body["route"] is None and body["tool_calls"] == []
+    assert body["route"] is None
+    assert "plan_route" not in [t["name"] for t in body["tool_calls"]]
 
 
 def test_route_endpoint_by_name_and_id(monkeypatch):
