@@ -7,7 +7,9 @@ Endpoints:
     GET  /health  -> is the API up, and are the search indexes built?
     POST /search  -> debug: the ranked chunks for a query (no answer generation)
     POST /ask     -> AskRequest in, AskResponse out: a cited answer, or the refusal
-                     "I could not find this in the documents."
+                     "I could not find this in the documents." A route question that
+                     names two or more of our places is answered by the route tool.
+    POST /route   -> the best driving order between places (OSRM, with an offline estimate)
 
 Search comes from app.search.hybrid.search and the answer from
 app.llm.answer.generate_answer. Both are FastAPI dependencies, so tests (and later
@@ -28,7 +30,15 @@ from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.llm.answer import generate_answer
-from app.schemas import PROVINCES, AskRequest, AskResponse, SearchHit
+from app.route import (
+    Route,
+    describe,
+    find_places,
+    is_route_question,
+    load_places,
+    plan_route,
+)
+from app.schemas import PROVINCES, AskRequest, AskResponse, SearchHit, ToolCall
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX_DIR = ROOT / "data" / "index"
@@ -46,6 +56,12 @@ class SearchRequest(BaseModel):
     query: str = Field(min_length=1)
     k: int = Field(default=5, ge=1, le=20)
     province: str | None = None
+
+
+class RouteRequest(BaseModel):
+    """Places by id (e.g. "CEN-05") or by name (e.g. "Sigiriya"), first one is the start."""
+
+    places: list[str] = Field(min_length=2, max_length=8)
 
 
 def indexes_ready() -> bool:
@@ -128,6 +144,42 @@ def debug_search(
     return _run_search(search, query, request.k, province_name(request.province))
 
 
+def _resolve_places(names: list[str]) -> list:
+    places = load_places()
+    stops, unknown = [], []
+    for name in names:
+        stop = places.get(name.strip().upper()) or next(iter(find_places(name, places)), None)
+        if stop is None:
+            unknown.append(name)
+        elif stop not in stops:
+            stops.append(stop)
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"Unknown place(s): {', '.join(unknown)}")
+    return stops
+
+
+def _route_answer(stops: list) -> AskResponse:
+    route = plan_route(stops)
+    summary = (f"{len(route.stops)} stops, {route.distance_km:g} km, "
+               f"{round(route.duration_min)} min ({route.method})")
+    return AskResponse(
+        answer=describe(route),
+        tool_calls=[ToolCall(name="plan_route",
+                             arguments={"places": [s.place_name for s in stops]},
+                             result_summary=summary)],
+        route=route,
+    )
+
+
+@app.post("/route", response_model=Route)
+def route(request: RouteRequest) -> Route:
+    """Best driving order between the given places, starting at the first one."""
+    stops = _resolve_places(request.places)
+    if len(stops) < 2:
+        raise HTTPException(status_code=422, detail="A route needs at least two different places.")
+    return plan_route(stops)
+
+
 @app.post("/ask", response_model=AskResponse)
 def ask(
     request: AskRequest,
@@ -135,6 +187,13 @@ def ask(
     answer: Annotated[AnswerFn, Depends(get_answerer)],
 ) -> AskResponse:
     started = time.perf_counter()
+    if is_route_question(request.question):
+        stops = find_places(request.question)
+        if len(stops) >= 2:
+            response = _route_answer(stops)
+            response.latency_ms = round((time.perf_counter() - started) * 1000)
+            log.info("ask route stops=%d method=%s", len(stops), response.route.method)
+            return response
     province = province_name(request.province)
     hits = _run_search(search, request.question, settings.search_top_k, province)
     response = answer(request.question, hits, request.history)

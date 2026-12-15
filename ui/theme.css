@@ -212,6 +212,25 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
   color: var(--it-deep); margin: 0 0 8px;
 }
 
+/* live route map inside the chat window */
+#it-map-box:not(:has(.it-map)) { display: none !important; }
+#it-map-box { flex: none !important; }
+.it-map-card {
+  border-radius: 14px; overflow: hidden; background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.9); animation: itBubbleIn 0.4s ease both;
+}
+.it-map { height: clamp(220px, 34vh, 340px); width: 100%; }
+.it-map-meta { margin: 0 !important; padding: 8px 12px; font-size: 14px; color: var(--it-soft); }
+.it-map-meta strong { color: var(--it-deep); }
+.it-pin span {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--it-accent); color: #fff; font: 700 14px/1 "Figtree", sans-serif;
+  border: 2px solid #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+.it-route-line { stroke-dasharray: 10 8; animation: itMarch 1.2s linear infinite; }
+@keyframes itMarch { to { stroke-dashoffset: -18; } }
+.leaflet-container { font-family: "Figtree", sans-serif; }
+
 #it-chips { gap: 8px !important; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; flex: none; }
 .it-chip {
   flex: 0 0 auto !important; min-width: 0 !important; width: auto !important;
@@ -339,4 +358,5 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
   #it-chat .placeholder h2 { font-size: 24px; }
   #it-chat .avatar-container { width: 36px !important; height: 36px !important; min-width: 36px; }
   #it-side-col { padding: 12px !important; }
+  .it-map { height: 220px; }
 }

@@ -2,9 +2,10 @@
 
 NIBM HND Data Science · HNDDSFTM0605 Generative AI for Information Access · Group project, Case 2.
 
-A travel assistant for Sri Lanka that answers questions about 70 tourist places from our own
-documents, with a source for every fact (RAG). From Checkpoint 2 it becomes a LangGraph agent
-with tools and a knowledge graph.
+A travel assistant for Sri Lanka, presented by **Guide අයියා**. It answers questions about 70
+tourist places from our own documents, with a source for every fact (RAG), and plans driving
+routes between places on a live map. From Checkpoint 2 it becomes a LangGraph agent with tools
+and a knowledge graph.
 
 ## Quick start
 
@@ -27,20 +28,57 @@ Sources come from `data/places/*.csv` (one file per province) and `data/document
 (documents not tied to one place, e.g. SLTDA reports). Downloads are cached in `data/raw/`
 (not committed). Wikipedia and Wikivoyage are read through the MediaWiki API.
 
+Coordinates and a photo (with author and licence) for every place:
+
+```bash
+python -m ingest.place_meta        # -> data/places/place_meta.csv
+```
+
+It uses the Wikipedia coordinates, then OpenStreetMap (Nominatim, free, no key) for places
+Wikipedia has none for, and prints a "Please check" list. Correct any place by hand in
+`data/places/coords_manual.csv` (`place_id,latitude,longitude,note`), which always wins.
+
 ## Run the assistant
 
 ```bash
 python -m app.search.build_index   # BM25 + FAISS indexes from data/processed/chunks.jsonl
-uvicorn app.main:app --reload      # API on http://localhost:8000 (docs at /docs)
-python -m ui.app                   # Gradio screen on http://127.0.0.1:7860
+uvicorn app.main:app --reload --port 8010   # API on http://127.0.0.1:8010 (docs at /docs)
+python -m ui.app                            # Gradio screen on http://127.0.0.1:7860
 ```
 
-The UI calls the API at `API_URL` from `.env`. Leave `API_URL` empty, or set `USE_MOCK_API=1`,
-to use the mock answers in `ui/mock_api.py` instead.
+Run the API and the UI in two terminals. The UI calls the API at `API_URL` from `.env`
+(`http://127.0.0.1:8010`). Leave `API_URL` empty, or set `USE_MOCK_API=1`, to use the mock
+answers in `ui/mock_api.py` instead.
+
+**Why port 8010:** port 8000 is the default for many other apps (and Docker projects). If one of
+them is running, requests to `localhost:8000` reach it instead of our API and every question
+fails with `404 Not Found`. If 8010 is busy too, pick another port and change `API_URL` to match.
+To stop a stuck API: `pkill -f "uvicorn app.main"`.
 
 `POST /ask` takes `{"question": ..., "province": "CEN" or "Central" (optional), "history": []}` and
 returns a cited answer with `sources`, or `"I could not find this in the documents."` with
 `refused: true`. `GET /health` says whether the search indexes are built.
+
+**Routes.** A question that asks for a route and names two or more of our places, e.g.
+*"Plan a route from the Temple of the Tooth to Sigiriya and Dambulla"*, is answered by the route
+tool (`app/route.py`) instead of document search: the best driving order with distances and
+times, a `plan_route` entry in `tool_calls`, and a `route` the UI draws on a live map. Short
+names work too ("Kandy", "Galle", "Ella", "Dambulla").
+
+- `POST /route` takes `{"places": ["CEN-01", "Sigiriya", ...]}` (ids or names, first is the start).
+- Road distances come from the free OSRM service (OpenStreetMap roads, no key). If it cannot be
+  reached, the order and times are estimated from straight-line distances, and the answer says so.
+- The map uses Leaflet and OpenStreetMap tiles (© OpenStreetMap contributors), so it needs internet.
+
+## The screen
+
+`ui/app.py` builds the Gradio screen; the look is plain CSS in `ui/theme.css`.
+
+- `ui/guide.py`: Guide අයියා's poses (`ui/assets/guide/*.webp`) and speech bubble. Regional outfits
+  can be added as `ui/assets/guide/<REGION>/<pose>.webp`.
+- `ui/regions.py`: each province's colours, greeting and drawn landscape.
+- `ui/route_map.py`: the live route map.
+- Layouts for desktop (one screen, no scrolling), tablet and phone.
 
 ## Repository layout
 
@@ -51,7 +89,8 @@ returns a cited answer with `sources`, or `"I could not find this in the documen
 | `app/search/` | BM25, embeddings, hybrid search, reranker | Imashi |
 | `app/llm/` | Groq client, prompts, answers, follow-ups | Thivyashini |
 | `app/main.py` | FastAPI backend | Imashi |
-| `ui/` | Gradio web screen | Hisney |
+| `app/route.py` | route tool (OSRM + offline estimate) | Navodhya |
+| `ui/` | Gradio web screen (Guide අයියා, map) | Hisney |
 | `eval/` | test questions, scoring, data checks | Salaf, Savindi |
 | `tests/` | pytest tests, run on every pull request | Savindi |
 
