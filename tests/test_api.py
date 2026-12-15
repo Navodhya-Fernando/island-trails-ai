@@ -86,3 +86,14 @@ def test_missing_indexes_give_503():
     resp = _client(missing_index_search).post("/ask", json={"question": "Sigiriya"})
     assert resp.status_code == 503
     assert "build_index" in resp.json()["detail"]
+
+
+def test_search_returns_ranked_hits():
+    resp = _client().post("/search", json={"query": "Sigiriya", "k": 3, "province": "CEN"})
+    assert resp.status_code == 200
+    assert resp.json()[0]["chunk_id"] == "CEN-01-wikipedia-001"
+    assert calls[-1] == {"query": "Sigiriya", "k": 3, "province": "Central"}
+
+
+def test_search_rejects_blank_query():
+    assert _client().post("/search", json={"query": "   "}).status_code == 422
