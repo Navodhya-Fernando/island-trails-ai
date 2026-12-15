@@ -14,6 +14,7 @@ from app.schemas import PROVINCES, AskRequest
 from ui import guide
 from ui.api_client import ask_backend, using_mock
 from ui.components import header_html, sources_html, window_bar
+from ui.photos import answer_photo, route_photos, strip_photos
 from ui.regions import region_css, wall_html
 from ui.route_map import MAP_HEAD, map_html
 
@@ -66,7 +67,7 @@ def region_choices() -> list[tuple[str, str]]:
 def _strip_prefix(message: dict) -> dict:
     content = message["content"]
     if message["role"] == "assistant" and isinstance(content, str):
-        content = content.removeprefix(REFUSED_PREFIX)
+        content = strip_photos(content).removeprefix(REFUSED_PREFIX)
     return {"role": message["role"], "content": content}
 
 
@@ -89,10 +90,12 @@ def respond(question: str, history: list[dict], province: str):
     response = ask_backend(request)
 
     answer = response["answer"]
+    route = response.get("route")
     if response["refused"]:
         answer = REFUSED_PREFIX + answer
+    else:
+        answer = (route_photos(route) if route else answer_photo(response["sources"])) + answer
     final = pending + [{"role": "assistant", "content": answer}]
-    route = response.get("route")
     reaction = (guide.route_ready(len(route["stops"])) if route
                 else guide.answered(response["refused"]))
     yield (

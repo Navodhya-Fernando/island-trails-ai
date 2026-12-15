@@ -194,6 +194,19 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
   --border-color-primary: transparent;
 }
 #it-chat .bubble-wrap { background: transparent !important; }
+/* place photos at the top of an answer (from Wikimedia Commons, with credit) */
+#it-chat .bot .prose img, #it-chat .message.bot img {
+  display: inline-block; width: 100%; max-width: 560px; height: 220px; object-fit: cover;
+  border-radius: 12px; margin: 0 6px 4px 0; vertical-align: top;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); animation: itBubbleIn 0.4s ease both;
+}
+/* several photos (a route): a row of smaller ones */
+#it-chat .bot .prose p:has(img + img) img, #it-chat .message.bot p:has(img + img) img {
+  width: calc(25% - 6px); min-width: 110px; height: 120px;
+}
+#it-chat .bot .prose p:has(> img) + p em, #it-chat .bot .prose p:has(> img) em {
+  font-size: 13px; color: var(--it-soft); font-style: normal;
+}
 #it-chat .avatar-container {
   width: 48px !important; height: 48px !important; min-width: 48px; padding: 0 !important;
   border: 0 !important; border-radius: 50% !important; overflow: hidden; align-self: flex-start;
@@ -275,6 +288,11 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
 .it-num {
   flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
   background: var(--it-sun); color: var(--it-deep); font-size: 14px; font-weight: 700;
+}
+.it-src-text { flex: 1; min-width: 0; }
+.it-thumb {
+  flex: none; width: 64px; height: 64px; border-radius: 10px;
+  background: var(--it-tint) center / cover no-repeat; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 .it-sources strong { display: block; font-size: 16px; font-weight: 600; }
 .it-sources em { display: block; font-style: normal; font-size: 14px; color: var(--it-soft); }
@@ -359,4 +377,5 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
   #it-chat .avatar-container { width: 36px !important; height: 36px !important; min-width: 36px; }
   #it-side-col { padding: 12px !important; }
   .it-map { height: 220px; }
+  #it-chat .bot .prose img, #it-chat .message.bot img { height: 170px; }
 }

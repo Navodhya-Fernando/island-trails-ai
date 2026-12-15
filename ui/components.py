@@ -9,6 +9,8 @@ import json
 from html import escape
 from urllib.parse import urlparse
 
+from ui.photos import thumb
+
 
 def place_id_from_chunk(chunk_id: str) -> str:
     """'CEN-01-wikipedia-003' -> 'CEN-01'."""
@@ -64,12 +66,17 @@ def sources_html(sources: list[dict], tool_calls: list[dict] | None = None) -> s
         items = []
         for src in sources:
             url = str(src.get("source_url", ""))
+            photo = thumb(str(src.get("chunk_id", "")))
+            pic = (f'<span class="it-thumb" style="background-image:url(\'{escape(photo["url"], quote=True)}\')" '
+                   f'title="Photo: {escape(photo["author"], quote=True)}, '
+                   f'{escape(photo["licence"], quote=True)}, Wikimedia Commons"></span>'
+                   if photo else "")
             items.append(
                 f'<li><a href="{escape(url, quote=True)}" target="_blank" rel="noopener">'
                 f'<span class="it-num">{int(src.get("n", 0))}</span>'
-                f"<span><strong>{escape(str(src.get('title', '')))}</strong>"
+                f"<span class=\"it-src-text\"><strong>{escape(str(src.get('title', '')))}</strong>"
                 f"<em>{escape(str(src.get('section', '')))}, {escape(_domain(url))}</em>"
-                "</span></a></li>"
+                f"</span>{pic}</a></li>"
             )
         body = '<ol class="it-sources">' + "".join(items) + "</ol>"
     tools = _tools_html(tool_calls) if tool_calls else ""
