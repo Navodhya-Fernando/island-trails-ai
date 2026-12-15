@@ -78,3 +78,29 @@ def test_read_places_and_write_csv(tmp_path):
     pm.write_csv(places, out)
     rows = list(csv.DictReader(out.open(encoding="utf-8")))
     assert rows[0]["wikipedia_title"] == "Sigiriya" and "latitude" in rows[0]
+
+
+class FakeOsm(pm.OsmClient):
+    def __init__(self, answer):
+        self.answer = answer
+        self.asked = []
+
+    def lookup(self, name, province):
+        self.asked.append((name, province))
+        return self.answer
+
+
+def test_openstreetmap_comes_before_name_search():
+    osm = FakeOsm((7.9283, 81.5612, "Pasikudah, Batticaloa District, Sri Lanka"))
+    places = pm.collect(_places(), FakeWiki(), osm=osm)
+    falls = places[2]
+    assert falls.coord_source == "openstreetmap" and falls.latitude == "7.928300"
+    assert "please check" in falls.note
+    assert ("Hidden Falls", "Sabaragamuwa") in osm.asked
+    # places with good Wikipedia coordinates are not sent to OpenStreetMap
+    assert all(name != "Sigiriya" for name, _ in osm.asked)
+
+
+def test_name_search_still_used_when_openstreetmap_finds_nothing():
+    places = pm.collect(_places(), FakeWiki(), osm=FakeOsm(None))
+    assert places[2].coord_source == "search"

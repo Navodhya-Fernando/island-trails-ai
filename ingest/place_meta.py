@@ -7,8 +7,11 @@ places) for the article's coordinates and its lead photo (free licences only),
 then asks Wikimedia Commons for the photo's author and licence. The result is
 written to data/places/place_meta.csv, one row per place.
 
-- A place without a Wikipedia link is looked up by name (marked "search" so a
-  person checks it).
+- A place with no coordinates on Wikipedia is looked up on OpenStreetMap
+  (Nominatim, free, no key; one request per second). Data (c) OpenStreetMap
+  contributors, ODbL.
+- If that fails too, Wikipedia is searched by name (marked "search").
+- Both fallbacks are marked "please check" so a person confirms them.
 - Coordinates outside Sri Lanka are flagged and left empty.
 - data/places/coords_manual.csv (place_id,latitude,longitude,note) overrides
   anything found, for places Wikipedia gets wrong or has no coordinates for.
@@ -34,6 +37,7 @@ PLACES_DIR = ROOT / "data" / "places"
 OUT_CSV = PLACES_DIR / "place_meta.csv"
 MANUAL_CSV = PLACES_DIR / "coords_manual.csv"
 API = "https://en.wikipedia.org/w/api.php"
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
 UA = os.getenv("SCRAPER_USER_AGENT",
                "IslandTrailsStudentProject/0.1 (NIBM HND Data Science student project)")
 BATCH = 40
@@ -51,7 +55,7 @@ class PlaceMeta:
     wikipedia_title: str = ""
     latitude: str = ""
     longitude: str = ""
-    coord_source: str = ""      # wikipedia | search | manual | "" (not found)
+    coord_source: str = ""      # wikipedia | openstreetmap | search | manual | "" (not found)
     photo_url: str = ""
     photo_page: str = ""
     photo_author: str = ""
@@ -170,6 +174,33 @@ class WikiClient:
         return info
 
 
+class OsmClient:
+    """OpenStreetMap Nominatim geocoder. Usage policy: max 1 request/second, real UA."""
+
+    def __init__(self, session: requests.Session | None = None, delay: float = 1.1):
+        self.session = session or requests.Session()
+        self.session.headers["User-Agent"] = UA
+        self.delay = delay
+
+    def lookup(self, name: str, province: str) -> tuple[float, float, str] | None:
+        """(lat, lon, display name) of the best match inside Sri Lanka, or None."""
+        for query in (f"{name}, {province} Province, Sri Lanka", f"{name}, Sri Lanka"):
+            try:
+                resp = self.session.get(NOMINATIM, params={
+                    "q": query, "format": "jsonv2", "countrycodes": "lk", "limit": "1"},
+                    timeout=30)
+                resp.raise_for_status()
+                results = resp.json()
+            except (requests.RequestException, ValueError):
+                results = []
+            time.sleep(self.delay)
+            if results:
+                lat, lon = float(results[0]["lat"]), float(results[0]["lon"])
+                if in_sri_lanka(lat, lon):
+                    return lat, lon, results[0].get("display_name", "")
+        return None
+
+
 def _apply_page(place: PlaceMeta, page: dict, source: str) -> str:
     """Fill coordinates from a page. Returns the lead photo file name, if any."""
     coords = (page.get("coordinates") or [{}])[0]
@@ -196,7 +227,8 @@ def read_manual(path: Path = MANUAL_CSV) -> dict[str, dict]:
 
 
 def collect(places: list[PlaceMeta], client: WikiClient,
-            manual: dict[str, dict] | None = None) -> list[PlaceMeta]:
+            manual: dict[str, dict] | None = None,
+            osm: OsmClient | None = None) -> list[PlaceMeta]:
     titles = [p.wikipedia_title for p in places if p.wikipedia_title]
     pages = client.pages(titles)
     photos: dict[str, str] = {}          # place_id -> file name
@@ -207,6 +239,13 @@ def collect(places: list[PlaceMeta], client: WikiClient,
             photos[place.place_id] = _apply_page(place, page, "wikipedia")
         elif place.wikipedia_title:
             place.note = "Wikipedia page not found"
+        if not place.latitude and place.place_name and osm is not None:
+            found = osm.lookup(place.place_name, place.province)
+            if found is not None:
+                lat, lon, label = found
+                place.latitude, place.longitude = f"{lat:.6f}", f"{lon:.6f}"
+                place.coord_source = "openstreetmap"
+                place.note = f"from OpenStreetMap ({label[:60]}), please check"
         if not place.latitude and place.place_name:
             hit = client.search(place.place_name)
             if hit is not None:
@@ -247,14 +286,15 @@ def main() -> None:
     places = read_places()
     print(f"places: {len(places)} (with a Wikipedia link: "
           f"{sum(1 for p in places if p.wikipedia_title)})")
-    collect(places, WikiClient(), read_manual())
+    collect(places, WikiClient(), read_manual(), OsmClient())
     write_csv(places)
 
     with_coords = [p for p in places if p.latitude]
     with_photo = [p for p in places if p.photo_url]
     print(f"coordinates: {len(with_coords)}/{len(places)} | photos: {len(with_photo)}/{len(places)}"
           f" -> {OUT_CSV.relative_to(ROOT)}")
-    to_check = [p for p in places if not p.latitude or p.coord_source == "search" or p.note]
+    to_check = [p for p in places if not p.latitude or p.coord_source != "wikipedia"]
+    to_check = [p for p in to_check if p.coord_source != "manual"]
     if to_check:
         print("\nPlease check (add missing ones to data/places/coords_manual.csv):")
         for p in to_check:
