@@ -30,6 +30,8 @@ from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.llm.answer import generate_answer
+from app.llm.extractive import extractive_answer
+from app.llm.rewrite import rewrite_question
 from app.route import (
     Route,
     describe,
@@ -38,7 +40,14 @@ from app.route import (
     load_places,
     plan_route,
 )
-from app.schemas import PROVINCES, AskRequest, AskResponse, SearchHit, ToolCall
+from app.schemas import (
+    PROVINCES,
+    AskRequest,
+    AskResponse,
+    ChatTurn,
+    SearchHit,
+    ToolCall,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX_DIR = ROOT / "data" / "index"
@@ -48,6 +57,7 @@ log = logging.getLogger("island_trails.api")
 
 SearchFn = Callable[..., list[dict]]
 AnswerFn = Callable[..., AskResponse]
+RewriteFn = Callable[[str, list[ChatTurn]], str]
 
 
 class SearchRequest(BaseModel):
@@ -102,6 +112,11 @@ def get_search() -> SearchFn:
 
 def get_answerer() -> AnswerFn:
     return generate_answer
+
+
+def get_rewriter() -> RewriteFn:
+    """Follow-up rewriter (Groq). Tests override this dependency."""
+    return rewrite_question
 
 
 def province_name(value: str | None) -> str | None:
@@ -180,23 +195,52 @@ def route(request: RouteRequest) -> Route:
     return plan_route(stops)
 
 
+def _standalone_question(request: AskRequest, rewrite: RewriteFn) -> tuple[str, list[ToolCall]]:
+    """Rewrite a follow-up ("how do I get there?") into a standalone question."""
+    question = request.question
+    if not request.history:
+        return question, []
+    try:
+        standalone = (rewrite(question, request.history) or "").strip()
+    except Exception as exc:  # noqa: BLE001 - a failed rewrite must not stop the answer
+        log.warning("follow-up rewrite failed, using the question as asked: %s", exc)
+        return question, []
+    if not standalone or standalone == question.strip():
+        return question, []
+    return standalone, [ToolCall(name="rewrite_question", arguments={"question": question},
+                                 result_summary=standalone)]
+
+
 @app.post("/ask", response_model=AskResponse)
 def ask(
     request: AskRequest,
     search: Annotated[SearchFn, Depends(get_search)],
     answer: Annotated[AnswerFn, Depends(get_answerer)],
+    rewrite: Annotated[RewriteFn, Depends(get_rewriter)],
 ) -> AskResponse:
     started = time.perf_counter()
-    if is_route_question(request.question):
-        stops = find_places(request.question)
+    question, tool_calls = _standalone_question(request, rewrite)
+
+    if is_route_question(question):
+        stops = find_places(question)
         if len(stops) >= 2:
             response = _route_answer(stops)
+            response.tool_calls = tool_calls + response.tool_calls
             response.latency_ms = round((time.perf_counter() - started) * 1000)
             log.info("ask route stops=%d method=%s", len(stops), response.route.method)
             return response
+
     province = province_name(request.province)
-    hits = _run_search(search, request.question, settings.search_top_k, province)
-    response = answer(request.question, hits, request.history)
+    hits = _run_search(search, question, settings.search_top_k, province)
+    try:
+        response = answer(question, hits, request.history)
+    except Exception as exc:  # noqa: BLE001 - e.g. no GROQ_API_KEY, no internet, Groq error
+        log.warning("Groq answer failed, using the extractive backup: %s", exc)
+        response = extractive_answer(question, hits, request.history)
+        tool_calls.append(ToolCall(name="extractive_backup", arguments={},
+                                   result_summary="Groq was unavailable, so the answer "
+                                                  "quotes the documents directly"))
+    response.tool_calls = tool_calls + response.tool_calls
     response.latency_ms = round((time.perf_counter() - started) * 1000)
     log.info("ask province=%s hits=%d refused=%s latency_ms=%d",
              province, len(hits), response.refused, response.latency_ms)

@@ -151,3 +151,52 @@ def test_route_endpoint_by_name_and_id(monkeypatch):
     assert resp.status_code == 200 and resp.json()["method"] == "estimate"
     bad = _client().post("/route", json={"places": ["Sigiriya", "Atlantis"]})
     assert bad.status_code == 422 and "Atlantis" in bad.json()["detail"]
+
+
+def test_groq_failure_falls_back_to_quoting_the_documents():
+    from app.main import get_answerer
+
+    def broken_groq(*_args, **_kwargs):
+        raise RuntimeError("GROQ_API_KEY is missing")
+
+    client = _client()
+    app.dependency_overrides[get_answerer] = lambda: broken_groq
+    body = client.post("/ask", json={"question": "Where is Sigiriya?"}).json()
+    assert body["refused"] is False
+    assert "[1]" in body["answer"] and body["sources"][0]["n"] == 1
+    assert body["tool_calls"][-1]["name"] == "extractive_backup"
+
+
+def test_follow_up_is_rewritten_before_searching():
+    from app.main import get_rewriter
+
+    client = _client()
+    app.dependency_overrides[get_rewriter] = lambda: (lambda q, h: "How do I get to Sigiriya?")
+    body = client.post("/ask", json={
+        "question": "How do I get there?",
+        "history": [{"role": "user", "content": "Tell me about Sigiriya"},
+                    {"role": "assistant", "content": "Sigiriya is a rock fortress [1]."}],
+    }).json()
+    assert calls[-1]["query"] == "How do I get to Sigiriya?"
+    assert body["tool_calls"][0]["name"] == "rewrite_question"
+    assert body["tool_calls"][0]["result_summary"] == "How do I get to Sigiriya?"
+
+
+def test_no_rewrite_without_history_and_failed_rewrite_is_ignored():
+    from app.main import get_rewriter
+
+    def must_not_run(q, h):
+        raise AssertionError("rewrite called without history")
+
+    client = _client()
+    app.dependency_overrides[get_rewriter] = lambda: must_not_run
+    client.post("/ask", json={"question": "Where is Sigiriya?"})
+    assert calls[-1]["query"] == "Where is Sigiriya?"
+
+    def broken(q, h):
+        raise RuntimeError("Groq down")
+
+    app.dependency_overrides[get_rewriter] = lambda: broken
+    client.post("/ask", json={"question": "Sigiriya opening hours?",
+                              "history": [{"role": "user", "content": "hi"}]})
+    assert calls[-1]["query"] == "Sigiriya opening hours?"
