@@ -1,7 +1,6 @@
 """Gradio frontend for the Island Trails Travel Assistant.
 
 Run:  python -m ui.app   (then open http://127.0.0.1:7860)
-Photos: run `python -m ui.fetch_images` once to fill ui/assets/images.json.
 """
 
 from __future__ import annotations
@@ -14,12 +13,9 @@ from app.schemas import PROVINCES, AskRequest
 from ui.api_client import ask_backend, using_mock
 from ui.components import (
     ASSETS,
-    credits_html,
+    backdrop_html,
     header_html,
     intro_html,
-    load_images,
-    slideshow_css,
-    slideshow_html,
     sources_html,
     tool_calls_html,
 )
@@ -44,7 +40,6 @@ CHAT_PLACEHOLDER = (
     "Ask about a place, a route or the best time to visit. "
     "Every answer lists the sources it used."
 )
-IMAGES = load_images()
 
 
 def create_theme() -> gr.themes.Base:
@@ -103,7 +98,7 @@ def respond(question: str, history: list[dict], province: str):
     yield (
         "",
         final,
-        sources_html(response["sources"], IMAGES["places"]),
+        sources_html(response["sources"]),
         tool_calls_html(response["tool_calls"]),
     )
 
@@ -118,7 +113,6 @@ def _fill(text: str):
 
 def build_app() -> gr.Blocks:
     css = Path(__file__).with_name("theme.css").read_text(encoding="utf-8")
-    css += slideshow_css(len(IMAGES["hero"]))
     logo = ASSETS / "logo.svg"
 
     with gr.Blocks(
@@ -128,7 +122,7 @@ def build_app() -> gr.Blocks:
         head='<meta name="theme-color" content="#06181a">',
         fill_width=False,
     ) as demo:
-        gr.HTML(slideshow_html(IMAGES["hero"]))
+        gr.HTML(backdrop_html())
         gr.HTML(header_html(using_mock()))
         gr.HTML(intro_html())
 
@@ -150,7 +144,6 @@ def build_app() -> gr.Blocks:
                     elem_id="it-chat",
                     placeholder=CHAT_PLACEHOLDER,
                     avatar_images=(None, str(logo)) if logo.exists() else None,
-                    show_copy_button=True,
                 )
             with gr.Column(scale=2, elem_id="it-side-panel"):
                 gr.HTML('<h3 class="it-side-title">Sources</h3>')
@@ -163,20 +156,18 @@ def build_app() -> gr.Blocks:
                 gr.Button(text, size="sm", elem_classes="it-chip") for text in EXAMPLES
             ]
 
-        with gr.Row(elem_id="it-composer", equal_height=True):
+        with gr.Row(elem_id="it-composer"):
             question = gr.Textbox(
                 placeholder="Ask about Sri Lanka… e.g. Is Adam's Peak hard to climb?",
                 show_label=False,
                 container=False,
                 lines=1,
-                max_lines=4,
+                max_lines=3,
                 scale=8,
                 autofocus=True,
             )
             send = gr.Button("➤", variant="primary", scale=0, elem_id="it-send")
             clear = gr.Button("Clear", scale=0, elem_id="it-clear")
-
-        gr.HTML(credits_html(IMAGES["hero"]))
 
         io = {
             "fn": respond,

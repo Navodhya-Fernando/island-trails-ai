@@ -1,8 +1,6 @@
 """HTML pieces for the Island Trails screen.
 
 Kept free of Gradio imports so they can be unit-tested on their own.
-Photos come from ui/assets/images.json, written by `python -m ui.fetch_images`.
-Every photo is from Wikimedia Commons and is shown with its author and licence.
 """
 
 from __future__ import annotations
@@ -13,8 +11,6 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ASSETS = Path(__file__).with_name("assets")
-IMAGES_FILE = ASSETS / "images.json"
-SLIDE_SECONDS = 8
 
 LOGO_SVG = """<svg class="it-logo" viewBox="0 0 48 48" aria-hidden="true">
   <defs>
@@ -48,64 +44,15 @@ SKYLINE_SVG = """<svg class="it-skyline" viewBox="0 0 1200 120" preserveAspectRa
 </svg>"""
 
 
-def load_images(path: Path = IMAGES_FILE) -> dict:
-    """Read the photo list. A missing or broken file means 'no photos'."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"hero": [], "places": {}}
-    return {"hero": list(data.get("hero", [])), "places": dict(data.get("places", {}))}
+def backdrop_html() -> str:
+    """Fixed background: soft teal and gold glow, no photos."""
+    return '<div id="it-backdrop" aria-hidden="true"><div class="it-fallback"></div></div>'
 
 
 def place_id_from_chunk(chunk_id: str) -> str:
     """'CEN-01-wikipedia-003' -> 'CEN-01'."""
     parts = chunk_id.split("-")
     return "-".join(parts[:2]) if len(parts) >= 2 else chunk_id
-
-
-def _credit(photo: dict) -> str:
-    author = escape(photo.get("author") or "Unknown author")
-    licence = escape(photo.get("licence") or "see source")
-    page = escape(photo.get("page") or "#", quote=True)
-    return (f'Photo: <a href="{page}" target="_blank" rel="noopener">{author}</a>'
-            f" · {licence} · Wikimedia Commons")
-
-
-def slideshow_html(hero: list[dict]) -> str:
-    """Full-screen background of crossfading photos, each with its own credit."""
-    slides = []
-    for i, photo in enumerate(hero):
-        url = escape(photo["url"], quote=True)
-        place = escape(photo.get("place", ""))
-        slides.append(
-            f'<figure class="it-slide" style="animation-delay:{i * SLIDE_SECONDS}s">'
-            f'<div class="it-slide-img" style="background-image:url(\'{url}\');'
-            f'animation-delay:{i * SLIDE_SECONDS}s"></div>'
-            f'<figcaption><strong>{place}</strong><span>{_credit(photo)}</span>'
-            f"</figcaption></figure>"
-        )
-    return (
-        '<div id="it-backdrop" aria-hidden="false">'
-        '<div class="it-fallback"></div>' + "".join(slides) +
-        '<div class="it-shade"></div></div>'
-    )
-
-
-def slideshow_css(count: int) -> str:
-    """Keyframes that depend on how many photos there are."""
-    if count <= 1:
-        return ".it-slide{opacity:1;animation:none}"
-    total = count * SLIDE_SECONDS
-    fade = 1.5 / total * 100          # 1.5 s cross-fade
-    show = SLIDE_SECONDS / total * 100
-    return (
-        f".it-slide{{animation:itFade {total}s infinite}}"
-        f".it-slide-img{{animation:itZoom {total}s infinite}}"
-        f"@keyframes itFade{{0%{{opacity:0}}{fade:.2f}%{{opacity:1}}"
-        f"{show:.2f}%{{opacity:1}}{show + fade:.2f}%{{opacity:0}}100%{{opacity:0}}}}"
-        f"@keyframes itZoom{{0%{{transform:scale(1.12)}}"
-        f"{show + fade:.2f}%{{transform:scale(1)}}100%{{transform:scale(1)}}}}"
-    )
 
 
 def header_html(mock: bool) -> str:
@@ -128,11 +75,10 @@ def intro_html() -> str:
 
 
 def _domain(url: str) -> str:
-    host = urlparse(url).netloc.lower()
-    return host.removeprefix("www.")
+    return urlparse(url).netloc.lower().removeprefix("www.")
 
 
-def sources_html(sources: list[dict], places: dict | None = None) -> str:
+def sources_html(sources: list[dict]) -> str:
     """Numbered source cards. The number matches the [n] in the answer."""
     if not sources:
         return (
@@ -141,27 +87,17 @@ def sources_html(sources: list[dict], places: dict | None = None) -> str:
             ' stroke-width="1.6" stroke-linejoin="round"/></svg>'
             "<p>Sources for each answer appear here.</p></div>"
         )
-    places = places or {}
     cards = []
     for src in sources:
         url = str(src.get("source_url", ""))
-        photo = places.get(place_id_from_chunk(str(src.get("chunk_id", ""))))
-        place = escape(str(src.get("place_name", "")))
-        if photo and photo.get("thumb"):
-            thumb = (f'<div class="it-thumb" style="background-image:url(\''
-                     f'{escape(photo["thumb"], quote=True)}\')" '
-                     f'title="{escape(photo.get("author", ""), quote=True)}, '
-                     f'{escape(photo.get("licence", ""), quote=True)}"></div>')
-        else:
-            initials = "".join(w[0] for w in place.split()[:2]).upper() or "?"
-            thumb = f'<div class="it-thumb it-thumb-blank">{escape(initials)}</div>'
         cards.append(
             f'<a class="it-source" href="{escape(url, quote=True)}" target="_blank"'
-            f' rel="noopener">{thumb}<div class="it-source-body">'
-            f'<span class="it-num">{int(src.get("n", 0))}</span>'
+            f' rel="noopener"><span class="it-num">{int(src.get("n", 0))}</span>'
+            '<div class="it-source-body">'
             f"<h4>{escape(str(src.get('title', '')))}</h4>"
-            f"<p>{place} · {escape(str(src.get('section', '')))}</p>"
-            f'<small>{escape(_domain(url))} ↗</small></div></a>'
+            f"<p>{escape(str(src.get('place_name', '')))} · "
+            f"{escape(str(src.get('section', '')))}</p>"
+            f"<small>{escape(_domain(url))} ↗</small></div></a>"
         )
     return '<div class="it-sources">' + "".join(cards) + "</div>"
 
@@ -178,13 +114,3 @@ def tool_calls_html(tool_calls: list[dict]) -> str:
             "</small></div>"
         )
     return "".join(rows)
-
-
-def credits_html(hero: list[dict]) -> str:
-    if not hero:
-        return ""
-    items = "".join(
-        f"<li>{escape(p.get('place', ''))}: {_credit(p)}</li>" for p in hero
-    )
-    return (f'<details class="it-credits"><summary>Photo credits</summary>'
-            f"<ul>{items}</ul></details>")
