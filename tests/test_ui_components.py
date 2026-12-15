@@ -35,7 +35,7 @@ def test_every_province_has_a_scene_and_colours():
     from app.schemas import PROVINCES
     from ui.regions import REGIONS, region_css, scene_html
 
-    for code in [c for c in PROVINCES if c != "GEN"] + ["ALL"]:
+    for code in [p for p in PROVINCES if p != "GEN"] + ["ALL"]:
         assert code in REGIONS
         html = scene_html(code)
         assert f'data-region="{code}"' in html and "<svg" in html
