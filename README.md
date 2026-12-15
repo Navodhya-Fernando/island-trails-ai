@@ -59,6 +59,14 @@ To stop a stuck API: `pkill -f "uvicorn app.main"`.
 returns a cited answer with `sources`, or `"I could not find this in the documents."` with
 `refused: true`. `GET /health` says whether the search indexes are built.
 
+**Answers** are written by Groq (`app/llm/answer.py`, model from `GROQ_MODEL`), using only the
+retrieved chunks; every sentence must end with a valid `[n]` citation or the answer is refused.
+Put your `GROQ_API_KEY` in `.env`. If Groq cannot be used (no key, no internet, an API error),
+the API answers with the backup in `app/llm/extractive.py`, which quotes the documents directly,
+and lists `extractive_backup` under tool calls. **Follow-up questions** ("how do I get there?")
+are first rewritten into a standalone question by Groq (`app/llm/rewrite.py`), shown as a
+`rewrite_question` tool call.
+
 **Routes.** A question that asks for a route and names two or more of our places, e.g.
 *"Plan a route from the Temple of the Tooth to Sigiriya and Dambulla"*, is answered by the route
 tool (`app/route.py`) instead of document search: the best driving order with distances and

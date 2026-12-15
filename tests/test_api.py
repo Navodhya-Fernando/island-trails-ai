@@ -2,6 +2,7 @@
 
 from fastapi.testclient import TestClient
 
+import app.llm.answer as answer_module
 from app.main import app, get_search
 from app.schemas import REFUSAL
 
@@ -48,7 +49,15 @@ def test_health():
     assert "indexes_ready" in body
 
 
-def test_ask_returns_cited_answer():
+def test_ask_returns_cited_answer(monkeypatch):
+    monkeypatch.setattr(
+        answer_module,
+        "_generate_with_groq",
+        lambda *args, **kwargs: (
+            "Sigiriya is an ancient rock fortress in the Matale District [1]."
+        ),
+    )
+
     resp = _client().post("/ask", json={"question": "Where is Sigiriya?"})
     assert resp.status_code == 200
     body = resp.json()
@@ -61,7 +70,8 @@ def test_ask_returns_cited_answer():
 
 
 def test_ask_refuses_when_nothing_found():
-    body = _client().post("/ask", json={"question": "Best pizza in Rome?"}).json()
+    body = _client().post(
+        "/ask", json={"question": "Best pizza in Rome?"}).json()
     assert body["refused"] is True
     assert body["answer"] == REFUSAL
     assert body["sources"] == []
@@ -69,12 +79,14 @@ def test_ask_refuses_when_nothing_found():
 
 def test_province_code_is_sent_to_search_as_name():
     _client().post("/ask", json={"question": "Sigiriya", "province": "CEN"})
-    _client().post("/ask", json={"question": "Sigiriya", "province": "All Provinces"})
+    _client().post(
+        "/ask", json={"question": "Sigiriya", "province": "All Provinces"})
     assert [c["province"] for c in calls] == ["Central", None]
 
 
 def test_unknown_province_is_rejected():
-    resp = _client().post("/ask", json={"question": "Sigiriya", "province": "Mars"})
+    resp = _client().post(
+        "/ask", json={"question": "Sigiriya", "province": "Mars"})
     assert resp.status_code == 422
 
 
@@ -83,13 +95,15 @@ def test_empty_question_is_rejected():
 
 
 def test_missing_indexes_give_503():
-    resp = _client(missing_index_search).post("/ask", json={"question": "Sigiriya"})
+    resp = _client(missing_index_search).post(
+        "/ask", json={"question": "Sigiriya"})
     assert resp.status_code == 503
     assert "build_index" in resp.json()["detail"]
 
 
 def test_search_returns_ranked_hits():
-    resp = _client().post("/search", json={"query": "Sigiriya", "k": 3, "province": "CEN"})
+    resp = _client().post(
+        "/search", json={"query": "Sigiriya", "k": 3, "province": "CEN"})
     assert resp.status_code == 200
     assert resp.json()[0]["chunk_id"] == "CEN-01-wikipedia-001"
     assert calls[-1] == {"query": "Sigiriya", "k": 3, "province": "Central"}
@@ -128,7 +142,8 @@ def test_route_question_is_answered_by_the_route_tool(monkeypatch):
 def test_ordinary_question_has_no_route(monkeypatch):
     _offline_routes(monkeypatch)
     body = _client().post("/ask", json={"question": "Where is Sigiriya?"}).json()
-    assert body["route"] is None and body["tool_calls"] == []
+    assert body["route"] is None
+    assert "plan_route" not in [t["name"] for t in body["tool_calls"]]
 
 
 def test_route_endpoint_by_name_and_id(monkeypatch):
@@ -137,3 +152,52 @@ def test_route_endpoint_by_name_and_id(monkeypatch):
     assert resp.status_code == 200 and resp.json()["method"] == "estimate"
     bad = _client().post("/route", json={"places": ["Sigiriya", "Atlantis"]})
     assert bad.status_code == 422 and "Atlantis" in bad.json()["detail"]
+
+
+def test_groq_failure_falls_back_to_quoting_the_documents():
+    from app.main import get_answerer
+
+    def broken_groq(*_args, **_kwargs):
+        raise RuntimeError("GROQ_API_KEY is missing")
+
+    client = _client()
+    app.dependency_overrides[get_answerer] = lambda: broken_groq
+    body = client.post("/ask", json={"question": "Where is Sigiriya?"}).json()
+    assert body["refused"] is False
+    assert "[1]" in body["answer"] and body["sources"][0]["n"] == 1
+    assert body["tool_calls"][-1]["name"] == "extractive_backup"
+
+
+def test_follow_up_is_rewritten_before_searching():
+    from app.main import get_rewriter
+
+    client = _client()
+    app.dependency_overrides[get_rewriter] = lambda: (lambda q, h: "How do I get to Sigiriya?")
+    body = client.post("/ask", json={
+        "question": "How do I get there?",
+        "history": [{"role": "user", "content": "Tell me about Sigiriya"},
+                    {"role": "assistant", "content": "Sigiriya is a rock fortress [1]."}],
+    }).json()
+    assert calls[-1]["query"] == "How do I get to Sigiriya?"
+    assert body["tool_calls"][0]["name"] == "rewrite_question"
+    assert body["tool_calls"][0]["result_summary"] == "How do I get to Sigiriya?"
+
+
+def test_no_rewrite_without_history_and_failed_rewrite_is_ignored():
+    from app.main import get_rewriter
+
+    def must_not_run(q, h):
+        raise AssertionError("rewrite called without history")
+
+    client = _client()
+    app.dependency_overrides[get_rewriter] = lambda: must_not_run
+    client.post("/ask", json={"question": "Where is Sigiriya?"})
+    assert calls[-1]["query"] == "Where is Sigiriya?"
+
+    def broken(q, h):
+        raise RuntimeError("Groq down")
+
+    app.dependency_overrides[get_rewriter] = lambda: broken
+    client.post("/ask", json={"question": "Sigiriya opening hours?",
+                              "history": [{"role": "user", "content": "hi"}]})
+    assert calls[-1]["query"] == "Sigiriya opening hours?"
