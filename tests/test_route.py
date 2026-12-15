@@ -23,6 +23,13 @@ def test_find_places_in_mention_order_and_plural_names():
     assert rt.find_places("tell me about tea", PLACES) == []
 
 
+def test_find_places_by_short_names_and_aliases():
+    found = rt.find_places("Drive from Kandy to Dambulla, then Sigiriya", PLACES)
+    assert [s.place_id for s in found] == ["CEN-01", "CEN-06", "CEN-05"]
+    # "temple" alone is too common to pick a place
+    assert rt.find_places("which temple is nicest", PLACES) == []
+
+
 def test_route_question_detection():
     assert rt.is_route_question("Plan a trip from Kandy to Sigiriya")
     assert rt.is_route_question("What's the best route between Sigiriya and Dambulla?")

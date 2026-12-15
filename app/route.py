@@ -89,26 +89,71 @@ def load_places(path: Path = PLACE_META) -> dict[str, Stop]:
     return places
 
 
+# Everyday names people use for some of our places (place_id -> extra names)
+ALIASES = {
+    "CEN-01": ["kandy", "dalada maligawa", "sri dalada maligawa"],
+    "CEN-03": ["sri pada", "sripada"],
+    "CEN-11": ["nuwara eliya"],
+    "STH-01": ["galle"],
+    "NTH-01": ["jaffna"],
+    "UVA-01": ["ella", "nine arches"],
+    "NTH-02": ["nallur"],
+}
+# Words too common to identify a place on their own
+GENERIC = {
+    "temple", "national", "park", "falls", "fort", "museum", "botanical", "garden", "gardens",
+    "lighthouse", "vihara", "viharaya", "maha", "raja", "statue", "buddha", "forest", "reserve",
+    "mountain", "range", "lake", "rock", "cave", "springs", "spring", "castle", "elephant",
+    "orphanage", "devalaya", "head", "folk", "maritime", "zoological", "royal", "sri", "lanka",
+    "kovil", "bridge", "plains", "tower", "beach",
+}
+
+
+def _names(stop: Stop) -> tuple[set[str], set[str]]:
+    """(strong names, weak names). Weak = the town in brackets, e.g. "(Galle)"."""
+    raw = stop.place_name
+    strong = {raw, raw.split(",")[0], re.sub(r"\(.*?\)", "", raw)}
+    strong.update(ALIASES.get(stop.place_id, []))
+    weak = set(re.findall(r"\((.*?)\)", raw))
+
+    def clean(names: set[str]) -> set[str]:
+        return {n for n in (_norm(x) for x in names) if len(n) >= 4}
+
+    return clean(strong), clean(weak) - clean(strong)
+
+
+def _key_words(places: dict[str, Stop]) -> dict[str, str]:
+    """Distinctive word -> place_id, for words that belong to exactly one place."""
+    owners: dict[str, set[str]] = {}
+    for stop in places.values():
+        for word in _norm(re.sub(r"\(.*?\)", "", stop.place_name)).split():
+            if len(word) >= 5 and word not in GENERIC:
+                owners.setdefault(word, set()).add(stop.place_id)
+    return {w: next(iter(ids)) for w, ids in owners.items() if len(ids) == 1}
+
+
 def find_places(text: str, places: dict[str, Stop] | None = None) -> list[Stop]:
-    """Places named in the text, in the order they are mentioned."""
+    """Places named in the text, in the order they are mentioned.
+
+    Matches full names, everyday aliases ("Kandy"), the parts of names like
+    "Lake Gregory (Nuwara Eliya)", and distinctive single words ("Dambulla").
+    """
     places = load_places() if places is None else places
     hay = f" {_norm(text)} "
-    found: list[tuple[int, Stop]] = []
-    for stop in places.values():
-        names = {_norm(stop.place_name)}
-        # "Temple of the Tooth, Kandy" style names: also match the part before a comma
-        names.add(_norm(stop.place_name.split(",")[0]))
-        positions = [hay.find(f" {n} ") for n in names if len(n) >= 4]
-        positions = [p for p in positions if p >= 0]
-        if positions:
-            found.append((min(positions), stop))
-    found.sort(key=lambda x: x[0])
-    seen, result = set(), []
-    for _, stop in found:
-        if stop.place_id not in seen:
-            seen.add(stop.place_id)
-            result.append(stop)
-    return result
+    first_seen: dict[str, int] = {}
+    names = {pid: _names(stop) for pid, stop in places.items()}
+    taken = {n for strong, _ in names.values() for n in strong}
+    for pid, (strong, weak) in names.items():
+        # a bracketed town counts only when no place is called that outright
+        for name in strong | (weak - taken):
+            pos = hay.find(f" {name} ")
+            if pos >= 0:
+                first_seen[pid] = min(pos, first_seen.get(pid, pos))
+    for word, place_id in _key_words(places).items():
+        pos = hay.find(f" {word} ")
+        if pos >= 0 and place_id not in first_seen and word not in taken:
+            first_seen[place_id] = pos
+    return [places[pid] for pid, _ in sorted(first_seen.items(), key=lambda x: x[1])]
 
 
 def is_route_question(text: str) -> bool:
