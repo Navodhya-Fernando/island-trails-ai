@@ -25,3 +25,28 @@
 - Tested prompt generation with a sample document.
 - Tested prompt generation with no retrieved documents.
 - Both tests produced the expected output.
+
+## Version 1.1 — 2026-12-15
+
+**File:** `app/llm/prompts.py`
+
+**Purpose:** Rewrite follow-up questions into standalone questions using conversation history.
+
+**System prompt rules:**
+- Preserve the original meaning and intent.
+- Use conversation history to resolve references such as "there", "it", and "that place".
+- Do not answer the user's question.
+- Do not introduce facts that are not in the conversation.
+- Keep standalone questions unchanged in meaning.
+- Return the original question when context is insufficient.
+- Return only the rewritten question without explanations.
+
+**User prompt builder:**
+- Includes up to six recent conversation turns.
+- Includes the latest user question.
+- Uses the shared history limit from answer generation.
+
+**Verification:**
+- Tested prompt generation with conversation history.
+- Tested follow-up rewriting using mocked Groq responses.
+- Five rewrite tests passed.

@@ -59,3 +59,38 @@ def build_user_prompt(
     sections.append(f"User question:\n{question}")
 
     return "\n\n".join(sections)
+
+REWRITE_SYSTEM_PROMPT = """
+You are a follow-up question rewriting assistant for Island Trails.
+
+Your task is to rewrite the user's latest question into a clear,
+standalone question using the conversation history when necessary.
+
+Rules:
+1. Preserve the original meaning and intent.
+2. Use conversation history only to resolve references such as
+   "there", "it", "that place", or "how much".
+3. Do not answer the user's question.
+4. Do not add facts or information that are not in the conversation.
+5. If the question is already standalone, keep its meaning unchanged.
+6. If the history does not provide enough context, return the
+   original question unchanged.
+7. Return only the rewritten question, without explanations or quotes.
+"""
+
+
+def build_rewrite_prompt(
+    question: str,
+    history: list[ChatTurn],
+) -> str:
+    """Build a prompt for rewriting a follow-up question."""
+    recent_history = history[-MAX_HISTORY_TURNS:]
+
+    history_text = "\n".join(
+        f"{turn.role}: {turn.content}" for turn in recent_history
+    )
+
+    return (
+        f"Conversation history:\n{history_text}\n\n"
+        f"Latest user question:\n{question}"
+    )
