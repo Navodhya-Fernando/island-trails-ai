@@ -172,15 +172,15 @@ def test_follow_up_is_rewritten_before_searching():
     from app.main import get_rewriter
 
     client = _client()
-    app.dependency_overrides[get_rewriter] = lambda: (lambda q, h: "How do I get to Sigiriya?")
+    app.dependency_overrides[get_rewriter] = lambda: (lambda q, h: "Is Sigiriya hard to climb?")
     body = client.post("/ask", json={
-        "question": "How do I get there?",
+        "question": "Is it hard to climb?",
         "history": [{"role": "user", "content": "Tell me about Sigiriya"},
                     {"role": "assistant", "content": "Sigiriya is a rock fortress [1]."}],
     }).json()
-    assert calls[-1]["query"] == "How do I get to Sigiriya?"
+    assert calls[-1]["query"] == "Is Sigiriya hard to climb?"
     assert body["tool_calls"][0]["name"] == "rewrite_question"
-    assert body["tool_calls"][0]["result_summary"] == "How do I get to Sigiriya?"
+    assert body["tool_calls"][0]["result_summary"] == "Is Sigiriya hard to climb?"
 
 
 def test_no_rewrite_without_history_and_failed_rewrite_is_ignored():
