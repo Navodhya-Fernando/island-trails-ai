@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 
@@ -17,6 +18,10 @@ MIN_SCORE = float(os.getenv("ANSWER_MIN_SCORE", "0.0"))
 MAX_SOURCES = 3
 
 _CITATION_PATTERN = re.compile(r"\[(\d+)\]")
+_CITATION_LIST = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)+)\]")
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
+
+log = logging.getLogger("island_trails.answer")
 
 
 def refusal() -> AskResponse:
@@ -59,16 +64,48 @@ def _generate_with_groq(
     return answer.strip()
 
 
-def _all_sentences_cited(answer: str) -> bool:
-    """Check that every sentence ends with at least one citation."""
-    sentences = re.split(r"(?<=[.!?])\s+|\n+", answer.strip())
-    citation_at_end = re.compile(r"(?:\[\d+\])+(?:[.!?])?$")
-
-    return all(
-        citation_at_end.search(sentence.strip())
-        for sentence in sentences
-        if sentence.strip()
+def _normalize_citations(answer: str) -> str:
+    """Write "[1, 2]" and "[1;2]" as "[1][2]"."""
+    return _CITATION_LIST.sub(
+        lambda m: "".join(f"[{n.strip()}]" for n in re.split(r"[,;]", m.group(1))),
+        answer,
     )
+
+
+def _keep_cited_sentences(answer: str, document_count: int) -> str:
+    """Drop every sentence (or line) without a valid citation, keep the rest.
+
+    Models often add an uncited heading or linking sentence; removing it keeps
+    every remaining fact cited without throwing away a good answer. Citations to
+    documents that were not provided are removed too.
+    """
+
+    def valid(m: re.Match[str]) -> str:
+        return m.group(0) if 1 <= int(m.group(1)) <= document_count else ""
+
+    kept_lines = []
+    for line in answer.splitlines():
+        kept = [
+            part.strip()
+            for part in _SENTENCE_SPLIT.split(_CITATION_PATTERN.sub(valid, line))
+            if _CITATION_PATTERN.search(part)
+        ]
+        if kept:
+            prefix = re.match(r"\s*(?:[-*\u2022]|\d+[.)])\s+", line)
+            body = " ".join(kept)
+            if prefix and not body.startswith(prefix.group(0).strip()):
+                body = prefix.group(0).strip() + " " + body
+            kept_lines.append(body)
+        elif kept_lines and kept_lines[-1] != "":
+            kept_lines.append("")           # keep paragraph breaks
+    return "\n".join(kept_lines).strip()
+
+
+def _all_sentences_cited(answer: str) -> bool:
+    """Check that every sentence contains at least one citation."""
+    sentences = _SENTENCE_SPLIT.split(answer.strip())
+    lines = [part for sentence in sentences for part in sentence.splitlines()]
+    return all(_CITATION_PATTERN.search(part) for part in lines if part.strip())
 
 
 def _valid_citations(answer: str, document_count: int) -> bool:
@@ -162,18 +199,25 @@ def generate_answer(
         history,
     )
 
-    if generated_answer == REFUSAL:
+    if REFUSAL.rstrip(".").lower() in generated_answer.lower() and len(generated_answer) < 120:
         return refusal()
 
-    if not _valid_citations(generated_answer, len(selected_hits)):
+    cleaned_answer = _keep_cited_sentences(
+        _normalize_citations(generated_answer), len(selected_hits)
+    )
+
+    if not _valid_citations(cleaned_answer, len(selected_hits)):
+        log.warning("answer refused: no valid citations in the model reply: %r",
+                    generated_answer[:500])
         return refusal()
 
     result = _finalize_citations(
-        generated_answer,
+        cleaned_answer,
         selected_hits,
     )
 
     if result is None:
+        log.warning("answer refused by the citation check: %r", generated_answer[:500])
         return refusal()
 
     final_answer, sources = result
