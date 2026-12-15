@@ -1,173 +1,144 @@
-"""FastAPI backend for Island Trails AI."""
+"""FastAPI backend for Island Trails.
+
+Run (from the repo root, after building the search indexes):
+    uvicorn app.main:app --reload
+
+Endpoints:
+    GET  /health  -> is the API up, and are the search indexes built?
+    POST /search  -> debug: the ranked chunks for a query (no answer generation)
+    POST /ask     -> AskRequest in, AskResponse out: a cited answer, or the refusal
+                     "I could not find this in the documents."
+
+Search comes from app.search.hybrid.search and the answer from
+app.llm.answer.generate_answer. Both are FastAPI dependencies, so tests (and later
+versions) can swap them without touching this file. Settings come from app/config.py.
+"""
 
 from __future__ import annotations
 
+import logging
+import time
+from collections.abc import Callable
 from contextlib import asynccontextmanager
-from time import perf_counter
+from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
-from app.schemas import (
-    REFUSAL,
-    AskRequest,
-    AskResponse,
-    SearchHit,
-    Source,
-)
-from app.search.hybrid import get_search_engine, search
+from app.llm.answer import generate_answer
+from app.schemas import PROVINCES, AskRequest, AskResponse, SearchHit
+
+ROOT = Path(__file__).resolve().parents[1]
+INDEX_DIR = ROOT / "data" / "index"
 
 settings = get_settings()
+log = logging.getLogger("island_trails.api")
+
+SearchFn = Callable[..., list[dict]]
+AnswerFn = Callable[..., AskResponse]
 
 
 class SearchRequest(BaseModel):
     """Request body for the debug search endpoint."""
 
     query: str = Field(min_length=1)
-
-    k: int = Field(
-        default=5,
-        ge=1,
-        le=20,
-    )
-
+    k: int = Field(default=5, ge=1, le=20)
     province: str | None = None
 
 
+def indexes_ready() -> bool:
+    return (INDEX_DIR / "bm25_index.json").exists() and (INDEX_DIR / "dense.faiss").exists()
+
+
 @asynccontextmanager
-async def lifespan(application: FastAPI):
-    """Load the search engine before serving requests."""
+async def lifespan(_app: FastAPI):
+    """Load the search models once at startup, so the first question is not slow.
 
-    application.state.search_engine = get_search_engine()
+    Skipped when the indexes are not built yet; /ask then answers with a clear 503.
+    """
+    if indexes_ready():
+        try:
+            from app.search.hybrid import get_search_engine
 
+            get_search_engine()
+            log.info("search engine loaded")
+        except Exception:  # the API must still start; /ask then reports the problem
+            log.exception("could not preload the search engine")
     yield
 
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    description="Document-based travel assistant for Sri Lanka.",
+    description="Answers questions about 70 Sri Lankan tourist places from our own documents, with sources.",
     lifespan=lifespan,
 )
 
 
-def make_source(
-    hit: dict,
-    number: int = 1,
-) -> Source:
-    """Convert a search hit into a citation source."""
+def get_search() -> SearchFn:
+    """The hybrid search function (loaded on first use, then reused)."""
+    from app.search.hybrid import search  # heavy imports (models) only when needed
 
-    return Source(
-        n=number,
-        chunk_id=hit["chunk_id"],
-        place_name=hit["place_name"],
-        title=hit["title"],
-        section=hit["section"],
-        source_url=hit["source_url"],
-        date_downloaded=hit["date_downloaded"],
-    )
+    return search
 
 
-def make_refusal(
-    latency_ms: int,
-) -> AskResponse:
-    """Return the exact shared refusal response."""
+def get_answerer() -> AnswerFn:
+    return generate_answer
 
-    return AskResponse(
-        answer=REFUSAL,
-        refused=True,
-        sources=[],
-        tool_calls=[],
-        latency_ms=latency_ms,
-    )
+
+def province_name(value: str | None) -> str | None:
+    """Accept a province code ("CEN") or name ("Central"); search filters on the name."""
+    if value is None or not value.strip() or value.strip().lower() in {"all", "all provinces"}:
+        return None
+    value = value.strip()
+    if value.upper() in PROVINCES:
+        return PROVINCES[value.upper()]
+    for name in PROVINCES.values():
+        if name.casefold() == value.casefold():
+            return name
+    raise HTTPException(status_code=422, detail=f"Unknown province: {value}")
+
+
+def _run_search(search: SearchFn, query: str, k: int, province: str | None) -> list[dict]:
+    try:
+        return search(query, k=k, province=province)
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Search indexes are not built. Run: python -m app.search.build_index",
+        ) from exc
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    """Check whether the API is running."""
-
-    return {"status": "ok"}
+def health() -> dict:
+    return {"status": "ok", "indexes_ready": indexes_ready()}
 
 
-@app.post(
-    "/search",
-    response_model=list[SearchHit],
-)
+@app.post("/search", response_model=list[SearchHit])
 def debug_search(
     request: SearchRequest,
+    search: Annotated[SearchFn, Depends(get_search)],
 ) -> list[dict]:
-    """Return ranked document chunks for debugging."""
-
+    """Return the ranked document chunks for a query (for debugging and evaluation)."""
     query = request.query.strip()
-
     if not query:
-        raise HTTPException(
-            status_code=422,
-            detail="Query must not be empty.",
-        )
-
-    return search(
-        query=query,
-        k=request.k,
-        province=request.province,
-    )
+        raise HTTPException(status_code=422, detail="Query must not be empty.")
+    return _run_search(search, query, request.k, province_name(request.province))
 
 
-@app.post(
-    "/ask",
-    response_model=AskResponse,
-)
+@app.post("/ask", response_model=AskResponse)
 def ask(
     request: AskRequest,
+    search: Annotated[SearchFn, Depends(get_search)],
+    answer: Annotated[AnswerFn, Depends(get_answerer)],
 ) -> AskResponse:
-    """Return a temporary document-based answer."""
-
-    start = perf_counter()
-
-    question = request.question.strip()
-
-    if not question:
-        latency_ms = round(
-            (perf_counter() - start) * 1000
-        )
-
-        return make_refusal(latency_ms)
-
-    hits = search(
-        query=question,
-        k=settings.search_top_k,
-        province=request.province,
-    )
-
-    if not hits:
-        latency_ms = round(
-            (perf_counter() - start) * 1000
-        )
-
-        return make_refusal(latency_ms)
-
-    top_hit = hits[0]
-
-    source = make_source(
-        hit=top_hit,
-        number=1,
-    )
-
-    answer = (
-        "Retrieved document excerpt "
-        "(temporary answer):\n\n"
-        f"{top_hit['text'].strip()} [1]"
-    )
-
-    latency_ms = round(
-        (perf_counter() - start) * 1000
-    )
-
-    return AskResponse(
-        answer=answer,
-        refused=False,
-        sources=[source],
-        tool_calls=[],
-        latency_ms=latency_ms,
-    )
+    started = time.perf_counter()
+    province = province_name(request.province)
+    hits = _run_search(search, request.question, settings.search_top_k, province)
+    response = answer(request.question, hits, request.history)
+    response.latency_ms = round((time.perf_counter() - started) * 1000)
+    log.info("ask province=%s hits=%d refused=%s latency_ms=%d",
+             province, len(hits), response.refused, response.latency_ms)
+    return response

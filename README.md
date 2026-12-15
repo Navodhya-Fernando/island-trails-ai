@@ -27,6 +27,21 @@ Sources come from `data/places/*.csv` (one file per province) and `data/document
 (documents not tied to one place, e.g. SLTDA reports). Downloads are cached in `data/raw/`
 (not committed). Wikipedia and Wikivoyage are read through the MediaWiki API.
 
+## Run the assistant
+
+```bash
+python -m app.search.build_index   # BM25 + FAISS indexes from data/processed/chunks.jsonl
+uvicorn app.main:app --reload      # API on http://localhost:8000 (docs at /docs)
+python -m ui.app                   # Gradio screen on http://127.0.0.1:7860
+```
+
+The UI calls the API at `API_URL` from `.env`. Leave `API_URL` empty, or set `USE_MOCK_API=1`,
+to use the mock answers in `ui/mock_api.py` instead.
+
+`POST /ask` takes `{"question": ..., "province": "CEN" or "Central" (optional), "history": []}` and
+returns a cited answer with `sources`, or `"I could not find this in the documents."` with
+`refused: true`. `GET /health` says whether the search indexes are built.
+
 ## Repository layout
 
 | Folder | What | Owner |
