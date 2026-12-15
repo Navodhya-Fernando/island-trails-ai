@@ -224,6 +224,7 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
 
 #it-composer { flex: none; gap: 8px !important; align-items: stretch !important; flex-wrap: nowrap !important; }
 #it-composer > .block { flex: 1 1 0 !important; min-width: 0 !important; }
+#it-composer > button { flex: none !important; }
 #it-composer textarea { white-space: nowrap; overflow-x: hidden; text-overflow: ellipsis; }
 #it-composer textarea { scrollbar-width: none; font-size: 16px !important; padding: 12px 14px !important; border-radius: 12px !important; }
 #it-send, #it-clear {
@@ -294,6 +295,7 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
   #it-main > #it-left { display: contents !important; }
   #it-left > .form { grid-area: regions; min-width: 0 !important; }
   #it-guide-box { grid-area: guide; display: flex !important; min-height: 0 !important; }
+  .it-guide-img { flex: 0 0 auto !important; height: min(440px, 60%); }
   #it-main > #it-center { grid-area: chat; height: auto !important; min-width: 0 !important; width: auto !important; }
   #it-main > #it-side-col { grid-area: sources; height: auto !important; min-width: 0 !important; width: auto !important; overflow: visible; }
 
@@ -326,7 +328,7 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
   /* the guide becomes a strip: small figure, speech bubble beside him */
   #it-guide-box { height: 104px; }
   .it-guide { flex-direction: row-reverse !important; align-items: flex-end; justify-content: flex-end !important; gap: 4px; }
-  .it-guide-img { flex: 0 0 64px !important; height: 104px; min-height: 0 !important; }
+  .it-guide-img { flex: 0 0 64px !important; height: 104px !important; min-height: 0 !important; }
   .it-bubble { flex: 1 1 auto; margin: 0 0 18px !important; font-size: 14px; padding: 8px 12px; }
   .it-bubble::after {
     left: -8px; bottom: 12px; border: 8px solid transparent; border-left: 0; border-right-color: #fff;
