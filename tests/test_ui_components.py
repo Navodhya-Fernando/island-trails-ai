@@ -31,13 +31,38 @@ def test_header_badge_only_in_mock_mode():
     assert "Demo answers" not in c.header_html(False)
 
 
-def test_every_province_has_a_scene_and_colours():
+def test_every_province_has_a_wallpaper_and_colours():
     from app.schemas import PROVINCES
-    from ui.regions import REGIONS, region_css, scene_html
+    from ui.regions import REGIONS, region_css, wall_html
 
     for code in [p for p in PROVINCES if p != "GEN"] + ["ALL"]:
         assert code in REGIONS
-        html = scene_html(code)
+        html = wall_html(code)
         assert f'data-region="{code}"' in html and "<svg" in html
-    assert scene_html("nonsense").count('data-region="ALL"') == 1
-    assert region_css().count(":has(.it-scene") == len(REGIONS)
+    assert wall_html("nonsense").count('data-region="ALL"') == 1
+    assert region_css().count(":has(.it-wall") == len(REGIONS)
+
+
+def test_guide_poses_and_messages():
+    from ui import guide
+
+    for pose in guide.POSES:
+        assert (guide.GUIDE_DIR / f"{pose}.webp").exists()
+    assert 'data-pose="waving"' in guide.welcome()
+    assert 'data-pose="phone"' in guide.thinking() and "it-dots" in guide.thinking()
+    assert 'data-pose="pointing"' in guide.answered(refused=False)
+    assert "find that in my notes" in guide.answered(refused=True)
+    assert 'data-pose="waving"' in guide.guide_html("nonsense", "hi")
+    assert "&lt;b&gt;" in guide.guide_html("phone", "<b>")
+    assert "வணக்கம்" in guide.region_message("NTH")
+
+
+def test_regional_outfit_overrides_default(tmp_path):
+    from ui import guide
+
+    (tmp_path / "waving.webp").write_bytes(b"default")
+    (tmp_path / "NTH").mkdir()
+    (tmp_path / "NTH" / "waving.webp").write_bytes(b"north")
+    css = guide.guide_css(tmp_path)
+    assert css.count("background-image") == 2
+    assert 'data-region="NTH"' in css

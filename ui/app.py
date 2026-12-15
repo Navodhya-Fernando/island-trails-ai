@@ -11,9 +11,10 @@ from pathlib import Path
 import gradio as gr
 
 from app.schemas import PROVINCES, AskRequest
+from ui import guide
 from ui.api_client import ask_backend, using_mock
-from ui.components import ASSETS, header_html, sources_html
-from ui.regions import region_css, scene_html
+from ui.components import header_html, sources_html, window_bar
+from ui.regions import region_css, wall_html
 
 try:  # read API_URL / USE_MOCK_API from .env when python-dotenv is installed
     from dotenv import load_dotenv
@@ -60,15 +61,15 @@ def _strip_prefix(message: dict) -> dict:
 
 
 def respond(question: str, history: list[dict], province: str):
-    """Show the question at once, then the answer and its sources."""
+    """Show the question at once, then the answer, its sources and Guide Aiya's reaction."""
     question = (question or "").strip()
     history = history or []
     if not question:
-        yield "", history, gr.skip()
+        yield "", history, gr.skip(), gr.skip()
         return
 
     pending = history + [{"role": "user", "content": question}]
-    yield "", pending, gr.skip()
+    yield "", pending, gr.skip(), guide.thinking()
 
     request = AskRequest(
         question=question,
@@ -81,11 +82,20 @@ def respond(question: str, history: list[dict], province: str):
     if response["refused"]:
         answer = REFUSED_PREFIX + answer
     final = pending + [{"role": "assistant", "content": answer}]
-    yield "", final, sources_html(response["sources"], response["tool_calls"])
+    yield (
+        "",
+        final,
+        sources_html(response["sources"], response["tool_calls"]),
+        guide.answered(response["refused"]),
+    )
 
 
 def clear_all():
-    return "", [], sources_html([])
+    return "", [], sources_html([]), guide.ready()
+
+
+def change_region(code: str):
+    return wall_html(code), guide.guide_html("waving", guide.region_message(code))
 
 
 def _fill(text: str):
@@ -94,8 +104,8 @@ def _fill(text: str):
 
 def build_app() -> gr.Blocks:
     css = Path(__file__).with_name("theme.css").read_text(encoding="utf-8")
-    css += region_css()
-    guide = ASSETS / "guide-aiya.svg"
+    css += region_css() + guide.guide_css()
+    avatar = guide.GUIDE_DIR / "avatar.png"
 
     with gr.Blocks(
         title="Guide අයියා · Island Trails",
@@ -104,26 +114,29 @@ def build_app() -> gr.Blocks:
         fill_height=True,
         fill_width=True,
     ) as demo:
+        wall = gr.HTML(wall_html(ALL), elem_classes="it-bare")
         gr.HTML(header_html(using_mock()), elem_classes="it-bare")
 
         with gr.Row(elem_id="it-main"):
-            with gr.Column(scale=0, min_width=210, elem_id="it-regions-col"):
+            with gr.Column(scale=0, min_width=240, elem_id="it-left"):
                 province = gr.Radio(
                     choices=region_choices(),
                     value=ALL,
                     label="Regions",
                     elem_id="it-regions",
                 )
+                guide_panel = gr.HTML(guide.welcome(), elem_classes="it-bare",
+                                      elem_id="it-guide-box")
 
             with gr.Column(scale=5, min_width=420, elem_id="it-center"):
-                scene = gr.HTML(scene_html("ALL"), elem_classes="it-bare")
+                gr.HTML(window_bar("Chat with Guide අයියා"), elem_classes="it-bare")
                 chatbot = gr.Chatbot(
                     type="messages",
                     show_label=False,
                     allow_tags=False,
                     elem_id="it-chat",
                     placeholder=CHAT_PLACEHOLDER,
-                    avatar_images=(None, str(guide)),
+                    avatar_images=(None, str(avatar)),
                 )
                 with gr.Row(elem_id="it-chips"):
                     chips = [gr.Button(t, size="sm", elem_classes="it-chip")
@@ -144,19 +157,16 @@ def build_app() -> gr.Blocks:
             with gr.Column(scale=2, min_width=280, elem_id="it-side-col"):
                 sources_panel = gr.HTML(sources_html([]), elem_classes="it-bare")
 
-        io = {
-            "fn": respond,
-            "inputs": [question, chatbot, province],
-            "outputs": [question, chatbot, sources_panel],
-        }
-        province.change(scene_html, inputs=province, outputs=scene,
+        outputs = [question, chatbot, sources_panel, guide_panel]
+        io = {"fn": respond, "inputs": [question, chatbot, province], "outputs": outputs}
+        province.change(change_region, inputs=province, outputs=[wall, guide_panel],
                         show_progress="hidden")
-        send.click(**io)
-        question.submit(**io)
+        send.click(**io, show_progress="hidden")
+        question.submit(**io, show_progress="hidden")
         for chip, text in zip(chips, EXAMPLES, strict=True):
-            chip.click(_fill(text), outputs=question).then(**io)
-        clear.click(clear_all, outputs=[question, chatbot, sources_panel])
-        chatbot.clear(clear_all, outputs=[question, chatbot, sources_panel])
+            chip.click(_fill(text), outputs=question).then(**io, show_progress="hidden")
+        clear.click(clear_all, outputs=outputs)
+        chatbot.clear(clear_all, outputs=outputs)
 
     return demo
 

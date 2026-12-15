@@ -7,7 +7,6 @@ province through CSS variables, see region_css().
 from __future__ import annotations
 
 import math
-from html import escape
 
 # code: (English name, native name, greeting, Guide Aiya's line, palette)
 # palette: page tint, accent (buttons), deep (text/near hills), far, mid, sun, sky
@@ -234,33 +233,28 @@ def _scene_body(code: str, far: str, mid: str, deep: str, sun: str) -> str:
 
 def scene_svg(code: str) -> str:
     r = REGIONS.get(code, REGIONS["ALL"])
-    _, _, deep, far, mid, sun, sky = r["c"]
+    _, _, deep, far, mid, sun, _sky = r["c"]
     return (
         '<svg class="it-scene-art" viewBox="0 0 800 150" preserveAspectRatio="xMidYMax slice"'
         ' aria-hidden="true">'
-        f'<rect width="800" height="150" fill="{sky}"/>'
         f"{_scene_body(code if code in REGIONS else 'ALL', far, mid, deep, sun)}</svg>"
     )
 
 
-def scene_html(code: str | None) -> str:
+def wall_html(code: str | None) -> str:
+    """Full-window wallpaper: the province's sky and its drawn landscape."""
     code = code if code in REGIONS else "ALL"
-    r = REGIONS[code]
-    return (
-        f'<section class="it-scene" data-region="{code}">{scene_svg(code)}'
-        f'<div class="it-scene-text"><p class="it-native">{escape(r["native"])}</p>'
-        f'<p class="it-say"><span class="it-greet">{escape(r["greet"])}</span> '
-        f'{escape(r["line"])}</p></div></section>'
-    )
+    return f'<div class="it-wall" data-region="{code}" aria-hidden="true">{scene_svg(code)}</div>'
 
 
 def region_css() -> str:
     """Page colours that follow the selected province (needs :has, all current browsers)."""
     rules = []
     for code, r in REGIONS.items():
-        tint, accent, deep, _far, _mid, sun, _sky = r["c"]
+        tint, accent, deep, _far, _mid, sun, sky = r["c"]
         rules.append(
-            f'.gradio-container:has(.it-scene[data-region="{code}"]){{'
-            f"--it-tint:{tint};--it-accent:{accent};--it-deep:{deep};--it-sun:{sun};}}"
+            f'.gradio-container:has(.it-wall[data-region="{code}"]){{'
+            f"--it-tint:{tint};--it-accent:{accent};--it-deep:{deep};--it-sun:{sun};"
+            f"--it-sky:{sky};}}"
         )
     return "\n".join(rules)

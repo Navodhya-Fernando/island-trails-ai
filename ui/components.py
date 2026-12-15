@@ -7,10 +7,8 @@ from __future__ import annotations
 
 import json
 from html import escape
-from pathlib import Path
 from urllib.parse import urlparse
 
-ASSETS = Path(__file__).with_name("assets")
 
 def place_id_from_chunk(chunk_id: str) -> str:
     """'CEN-01-wikipedia-003' -> 'CEN-01'."""
@@ -20,14 +18,22 @@ def place_id_from_chunk(chunk_id: str) -> str:
 
 def header_html(mock: bool) -> str:
     badge = '<span class="it-badge">Demo answers</span>' if mock else ""
-    avatar = (ASSETS / "guide-aiya.svg").read_text(encoding="utf-8")
     return (
-        '<header class="it-header">'
-        f'<span class="it-avatar">{avatar}</span>'
+        '<header class="it-header it-glass">'
+        '<span class="it-avatar" role="img" aria-label="Guide අයියා"></span>'
         '<h1 lang="si">Guide <span>අයියා</span></h1>'
         "<p>Your Sri Lankan travel buddy from Island Trails. "
         "Every answer shows where it came from.</p>"
         f"{badge}</header>"
+    )
+
+
+def window_bar(title: str) -> str:
+    """macOS-style title bar for the chat window."""
+    return (
+        '<div class="it-titlebar"><span class="it-lights" aria-hidden="true">'
+        "<i></i><i></i><i></i></span>"
+        f"<strong>{escape(title)}</strong></div>"
     )
 
 
