@@ -263,15 +263,38 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+/* ---- phones and small tablets ---- */
 @media (max-width: 900px) {
-  html, body, .gradio-container { height: auto; overflow: auto; }
+  html, body { height: auto; overflow: auto; }
+  .gradio-container { height: auto !important; min-height: 100dvh; overflow: visible !important; padding: 8px !important; }
+  .gradio-container .wrap:has(> .contain), .gradio-container .contain,
+  .gradio-container .contain > .column { height: auto !important; gap: 8px !important; }
+  .it-header { height: 52px; padding: 0 12px; gap: 10px; }
+  .it-avatar { width: 36px; height: 36px; }
+  .it-header h1 { font-size: 26px !important; }
   .it-header p { display: none; }
-  #it-main { height: auto; flex-wrap: wrap !important; }
-  #it-main > .column { height: auto !important; }
-  #it-left { flex-basis: 100% !important; }
-  #it-regions { width: 100%; }
-  #it-regions .wrap { flex-direction: row !important; flex-wrap: wrap; }
-  #it-regions label { width: auto; }
-  #it-guide-box { display: none; }
-  #it-chat { height: 60vh !important; flex: none !important; }
+
+  #it-main { flex-direction: column !important; flex-wrap: nowrap !important; gap: 8px !important; }
+  #it-main > .column { height: auto !important; min-width: 0 !important; width: 100% !important; flex: none !important; }
+
+  /* regions: one row of pills that scrolls sideways */
+  #it-regions { padding: 6px !important; border-radius: 14px !important; }
+  #it-regions > span, #it-regions .block-title, #it-regions [data-testid="block-info"] { display: none !important; }
+  #it-regions .wrap {
+    flex-direction: row !important; flex-wrap: nowrap !important; overflow-x: auto;
+    scrollbar-width: none; gap: 6px !important;
+  }
+  #it-regions label { width: auto !important; flex: none !important; white-space: nowrap; padding: 6px 12px !important; border-radius: 999px !important; }
+  #it-guide-box { display: none !important; }
+
+  /* chat window fills the screen below the header and pills */
+  #it-center { height: calc(100dvh - 140px) !important; min-height: 420px; padding: 0 10px 10px !important; }
+  .it-titlebar { height: 36px; }
+  #it-chat .placeholder h2 { font-size: 26px; }
+  #it-chat { --chatbot-text-size: 16px; }
+  #it-chat .avatar-container { width: 36px !important; height: 36px !important; min-width: 36px; }
+  .it-chip { font-size: 14px !important; padding: 5px 12px !important; }
+  #it-send, #it-clear { min-width: 0 !important; padding: 0 14px !important; font-size: 15px !important; }
+
+  #it-side-col { overflow: visible; padding: 12px !important; }
 }
