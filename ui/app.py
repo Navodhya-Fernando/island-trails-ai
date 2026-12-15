@@ -24,6 +24,14 @@ if load_dotenv is not None:
     load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 ALL = "ALL"
+# The glass look is designed for light mode; switch Gradio to it on first load.
+FORCE_LIGHT_JS = """() => {
+  const u = new URL(window.location.href);
+  if (u.searchParams.get('__theme') !== 'light') {
+    u.searchParams.set('__theme', 'light');
+    window.location.replace(u.href);
+  }
+}"""
 REFUSED_PREFIX = "**Not in my documents.** "
 EXAMPLES = [
     "What is special about Sigiriya?",
@@ -113,6 +121,7 @@ def build_app() -> gr.Blocks:
         css=css,
         fill_height=True,
         fill_width=True,
+        js=FORCE_LIGHT_JS,
     ) as demo:
         wall = gr.HTML(wall_html(ALL), elem_classes="it-bare")
         gr.HTML(header_html(using_mock()), elem_classes="it-bare")
