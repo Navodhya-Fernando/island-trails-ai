@@ -7,11 +7,10 @@ using the project's existing search function.
 """
 
 import csv
-from pathlib import Path
 from datetime import date
+from pathlib import Path
 
 from app.search.hybrid import search
-
 
 # Project paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
