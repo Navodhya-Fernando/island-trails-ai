@@ -2,6 +2,7 @@
 
 from fastapi.testclient import TestClient
 
+import app.llm.answer as answer_module
 from app.main import app, get_search
 from app.schemas import REFUSAL
 
@@ -48,7 +49,15 @@ def test_health():
     assert "indexes_ready" in body
 
 
-def test_ask_returns_cited_answer():
+def test_ask_returns_cited_answer(monkeypatch):
+    monkeypatch.setattr(
+        answer_module,
+        "_generate_with_groq",
+        lambda *args, **kwargs: (
+            "Sigiriya is an ancient rock fortress in the Matale District [1]."
+        ),
+    )
+
     resp = _client().post("/ask", json={"question": "Where is Sigiriya?"})
     assert resp.status_code == 200
     body = resp.json()
@@ -61,7 +70,8 @@ def test_ask_returns_cited_answer():
 
 
 def test_ask_refuses_when_nothing_found():
-    body = _client().post("/ask", json={"question": "Best pizza in Rome?"}).json()
+    body = _client().post(
+        "/ask", json={"question": "Best pizza in Rome?"}).json()
     assert body["refused"] is True
     assert body["answer"] == REFUSAL
     assert body["sources"] == []
@@ -69,12 +79,14 @@ def test_ask_refuses_when_nothing_found():
 
 def test_province_code_is_sent_to_search_as_name():
     _client().post("/ask", json={"question": "Sigiriya", "province": "CEN"})
-    _client().post("/ask", json={"question": "Sigiriya", "province": "All Provinces"})
+    _client().post(
+        "/ask", json={"question": "Sigiriya", "province": "All Provinces"})
     assert [c["province"] for c in calls] == ["Central", None]
 
 
 def test_unknown_province_is_rejected():
-    resp = _client().post("/ask", json={"question": "Sigiriya", "province": "Mars"})
+    resp = _client().post(
+        "/ask", json={"question": "Sigiriya", "province": "Mars"})
     assert resp.status_code == 422
 
 
@@ -83,13 +95,15 @@ def test_empty_question_is_rejected():
 
 
 def test_missing_indexes_give_503():
-    resp = _client(missing_index_search).post("/ask", json={"question": "Sigiriya"})
+    resp = _client(missing_index_search).post(
+        "/ask", json={"question": "Sigiriya"})
     assert resp.status_code == 503
     assert "build_index" in resp.json()["detail"]
 
 
 def test_search_returns_ranked_hits():
-    resp = _client().post("/search", json={"query": "Sigiriya", "k": 3, "province": "CEN"})
+    resp = _client().post(
+        "/search", json={"query": "Sigiriya", "k": 3, "province": "CEN"})
     assert resp.status_code == 200
     assert resp.json()[0]["chunk_id"] == "CEN-01-wikipedia-001"
     assert calls[-1] == {"query": "Sigiriya", "k": 3, "province": "Central"}
