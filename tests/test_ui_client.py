@@ -48,3 +48,83 @@ def test_unreachable_backend_gives_a_readable_message(monkeypatch):
         body = api_client.ask_backend(AskRequest(question="Sigiriya?"), client=client)
     assert body["refused"] is True
     assert "could not be reached" in body["answer"]
+
+def test_backend_timeout(monkeypatch):
+    monkeypatch.setenv("API_URL", "http://backend.test")
+    monkeypatch.delenv("USE_MOCK_API", raising=False)
+
+    def handler(request):
+        raise httpx.ReadTimeout("timeout", request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        body = api_client.ask_backend(
+            AskRequest(question="Sigiriya?"), client=client
+        )
+
+    assert body["ui_error"] is True
+    assert "longer than expected" in body["answer"]
+
+
+def test_backend_busy(monkeypatch):
+    monkeypatch.setenv("API_URL", "http://backend.test")
+    monkeypatch.delenv("USE_MOCK_API", raising=False)
+
+    for status in (429, 503):
+        def handler(request, status=status):
+            return httpx.Response(status)
+
+        with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+            body = api_client.ask_backend(
+                AskRequest(question="Sigiriya?"), client=client
+            )
+
+        assert body["ui_error"] is True
+        assert "currently busy" in body["answer"]
+
+
+def test_backend_server_error(monkeypatch):
+    monkeypatch.setenv("API_URL", "http://backend.test")
+    monkeypatch.delenv("USE_MOCK_API", raising=False)
+
+    def handler(request):
+        return httpx.Response(500)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        body = api_client.ask_backend(
+            AskRequest(question="Sigiriya?"), client=client
+        )
+
+    assert body["ui_error"] is True
+    assert "temporary problem" in body["answer"]
+
+
+def test_invalid_json_response(monkeypatch):
+    monkeypatch.setenv("API_URL", "http://backend.test")
+    monkeypatch.delenv("USE_MOCK_API", raising=False)
+
+    def handler(request):
+        return httpx.Response(200, text="Invalid JSON")
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        body = api_client.ask_backend(
+            AskRequest(question="Sigiriya?"), client=client
+        )
+
+    assert body["ui_error"] is True
+    assert "unexpected response" in body["answer"]
+
+
+def test_invalid_response_structure(monkeypatch):
+    monkeypatch.setenv("API_URL", "http://backend.test")
+    monkeypatch.delenv("USE_MOCK_API", raising=False)
+
+    def handler(request):
+        return httpx.Response(200, json={"invalid": "data"})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        body = api_client.ask_backend(
+            AskRequest(question="Sigiriya?"), client=client
+        )
+
+    assert body["ui_error"] is True
+    assert "unexpected response" in body["answer"]

@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 
 import httpx
+from pydantic import ValidationError
 
 from app.schemas import AskRequest, AskResponse
 from ui.mock_api import mock_ask
@@ -29,21 +30,69 @@ def using_mock() -> bool:
 
 
 def ask_backend(request: AskRequest, client: httpx.Client | None = None) -> dict:
-    """Send the question to the backend and return the AskResponse as a dict."""
+    """Send the question to the backend and handle technical errors."""
     url = api_url()
+
     if url is None:
         return mock_ask(request)
+
     try:
         if client is None:
             with httpx.Client(timeout=TIMEOUT_SECONDS) as own:
-                resp = own.post(f"{url}/ask", json=request.model_dump(mode="json"))
+                resp = own.post(
+                    f"{url}/ask",
+                    json=request.model_dump(mode="json"),
+                )
         else:
-            resp = client.post(f"{url}/ask", json=request.model_dump(mode="json"))
+            resp = client.post(
+                f"{url}/ask",
+                json=request.model_dump(mode="json"),
+            )
+
         resp.raise_for_status()
         return AskResponse.model_validate(resp.json()).model_dump(mode="json")
+
+    except httpx.TimeoutException:
+        message = (
+            "The request is taking longer than expected. "
+            "Please try again."
+        )
+
     except httpx.HTTPStatusError as exc:
-        detail = exc.response.text[:300]
-        message = f"The backend answered with an error ({exc.response.status_code}): {detail}"
-    except httpx.HTTPError as exc:
-        message = f"The backend at {url} could not be reached ({type(exc).__name__}). Is it running?"
-    return AskResponse(answer=message, refused=True).model_dump(mode="json")
+        status = exc.response.status_code
+
+        if status in (429, 503):
+            message = (
+                "The service is currently busy. "
+                "Please try again shortly."
+            )
+        elif status >= 500:
+            message = (
+                "The server is experiencing a temporary problem. "
+                "Please try again later."
+            )
+        else:
+            message = (
+                "The server could not process your request. "
+                "Please try again."
+            )
+
+    except httpx.HTTPError:
+        message = (
+            "The backend could not be reached. "
+            "Please check your connection and try again."
+        )
+
+    except (ValidationError, ValueError):
+        message = (
+            "An unexpected response was received from the server. "
+            "Please try again."
+        )
+
+    result = AskResponse(
+        answer=message,
+        refused=True,
+    ).model_dump(mode="json")
+
+    result["ui_error"] = True
+    return result

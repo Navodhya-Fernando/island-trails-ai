@@ -119,3 +119,18 @@ def test_photo_shown_only_the_first_time(monkeypatch):
     route = {"stops": [{"place_id": "START"}, {"place_id": "CEN-05"}]}
     assert ph.route_photos(route, history) == ""
     assert ph.route_photos(route, []).startswith("![Sigiriya]")
+
+def test_clean_history_excludes_failed_exchange():
+    from ui.app import ERROR_PREFIX, clean_history
+
+    history = [
+        {"role": "user", "content": "Tell me about Sigiriya"},
+        {"role": "assistant", "content": "Sigiriya is a rock fortress."},
+        {"role": "user", "content": "Where is Galle?"},
+        {"role": "assistant", "content": ERROR_PREFIX + "Backend unavailable."},
+    ]
+
+    result = clean_history(history)
+
+    assert result == history[:2]
+    assert len(history) == 4
