@@ -85,5 +85,10 @@ def answered(refused: bool) -> str:
     return guide_html("pointing", "Here you go! The pages I used are on the right.")
 
 
+def route_ready(stops: int) -> str:
+    return guide_html("pointing", f"Here's your route with {stops} stops. "
+                                  "Drag the map or hover a pin for its name.")
+
+
 def ready() -> str:
     return guide_html("thumbs-up", "Fresh start. Where shall we go next?")

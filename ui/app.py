@@ -15,6 +15,7 @@ from ui import guide
 from ui.api_client import ask_backend, using_mock
 from ui.components import header_html, sources_html, window_bar
 from ui.regions import region_css, wall_html
+from ui.route_map import MAP_HEAD, map_html
 
 try:  # read API_URL / USE_MOCK_API from .env when python-dotenv is installed
     from dotenv import load_dotenv
@@ -37,6 +38,7 @@ EXAMPLES = [
     "What is special about Sigiriya?",
     "How do I get to Nine Arches Bridge?",
     "When is the Kandy Esala Perahera?",
+    "Plan a route from the Temple of the Tooth to Sigiriya and Dambulla",
 ]
 CHAT_PLACEHOLDER = (
     "## ආයුබෝවන්! I'm Guide අයියා.\n"
@@ -73,11 +75,11 @@ def respond(question: str, history: list[dict], province: str):
     question = (question or "").strip()
     history = history or []
     if not question:
-        yield "", history, gr.skip(), gr.skip()
+        yield "", history, gr.skip(), gr.skip(), gr.skip()
         return
 
     pending = history + [{"role": "user", "content": question}]
-    yield "", pending, gr.skip(), guide.thinking()
+    yield "", pending, gr.skip(), guide.thinking(), gr.skip()
 
     request = AskRequest(
         question=question,
@@ -90,16 +92,20 @@ def respond(question: str, history: list[dict], province: str):
     if response["refused"]:
         answer = REFUSED_PREFIX + answer
     final = pending + [{"role": "assistant", "content": answer}]
+    route = response.get("route")
+    reaction = (guide.route_ready(len(route["stops"])) if route
+                else guide.answered(response["refused"]))
     yield (
         "",
         final,
         sources_html(response["sources"], response["tool_calls"]),
-        guide.answered(response["refused"]),
+        reaction,
+        map_html(route),
     )
 
 
 def clear_all():
-    return "", [], sources_html([]), guide.ready()
+    return "", [], sources_html([]), guide.ready(), ""
 
 
 def change_region(code: str):
@@ -122,6 +128,7 @@ def build_app() -> gr.Blocks:
         fill_height=True,
         fill_width=True,
         js=FORCE_LIGHT_JS,
+        head=MAP_HEAD,
     ) as demo:
         wall = gr.HTML(wall_html(ALL), elem_classes="it-bare")
         gr.HTML(header_html(using_mock()), elem_classes="it-bare")
@@ -147,6 +154,7 @@ def build_app() -> gr.Blocks:
                     placeholder=CHAT_PLACEHOLDER,
                     avatar_images=(None, str(avatar)),
                 )
+                route_map = gr.HTML("", elem_classes="it-bare", elem_id="it-map-box")
                 with gr.Row(elem_id="it-chips"):
                     chips = [gr.Button(t, size="sm", elem_classes="it-chip")
                              for t in EXAMPLES]
@@ -166,7 +174,7 @@ def build_app() -> gr.Blocks:
             with gr.Column(scale=2, min_width=280, elem_id="it-side-col"):
                 sources_panel = gr.HTML(sources_html([]), elem_classes="it-bare")
 
-        outputs = [question, chatbot, sources_panel, guide_panel]
+        outputs = [question, chatbot, sources_panel, guide_panel, route_map]
         io = {"fn": respond, "inputs": [question, chatbot, province], "outputs": outputs}
         province.change(change_region, inputs=province, outputs=[wall, guide_panel],
                         show_progress="hidden")

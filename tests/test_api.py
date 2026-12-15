@@ -97,3 +97,43 @@ def test_search_returns_ranked_hits():
 
 def test_search_rejects_blank_query():
     assert _client().post("/search", json={"query": "   "}).status_code == 422
+
+
+def _offline_routes(monkeypatch):
+    from app import main
+    from app import route as rt
+
+    places = {
+        "CEN-01": rt.Stop(place_id="CEN-01", place_name="Temple of the Tooth",
+                          province="Central", lat=7.2936, lon=80.6413),
+        "CEN-05": rt.Stop(place_id="CEN-05", place_name="Sigiriya", province="Central",
+                          lat=7.9570, lon=80.7603),
+    }
+    monkeypatch.setattr(main, "load_places", lambda: places)
+    monkeypatch.setattr(main, "find_places", lambda text, p=None: rt.find_places(text, places))
+    monkeypatch.setattr(main, "plan_route", rt.estimate_route)
+
+
+def test_route_question_is_answered_by_the_route_tool(monkeypatch):
+    _offline_routes(monkeypatch)
+    body = _client().post("/ask", json={
+        "question": "Plan a route from the Temple of the Tooth to Sigiriya"}).json()
+    assert body["refused"] is False
+    assert body["tool_calls"][0]["name"] == "plan_route"
+    assert [s["place_id"] for s in body["route"]["stops"]] == ["CEN-01", "CEN-05"]
+    assert "best driving order" in body["answer"]
+    assert calls == []          # no document search for a route question
+
+
+def test_ordinary_question_has_no_route(monkeypatch):
+    _offline_routes(monkeypatch)
+    body = _client().post("/ask", json={"question": "Where is Sigiriya?"}).json()
+    assert body["route"] is None and body["tool_calls"] == []
+
+
+def test_route_endpoint_by_name_and_id(monkeypatch):
+    _offline_routes(monkeypatch)
+    resp = _client().post("/route", json={"places": ["CEN-01", "Sigiriya"]})
+    assert resp.status_code == 200 and resp.json()["method"] == "estimate"
+    bad = _client().post("/route", json={"places": ["Sigiriya", "Atlantis"]})
+    assert bad.status_code == 422 and "Atlantis" in bad.json()["detail"]

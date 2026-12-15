@@ -11,6 +11,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, HttpUrl
 
+from app.route import Route
+
 SourceType = Literal["wikipedia", "wikivoyage", "official", "pdf"]
 DocFormat = Literal["html", "pdf"]
 
@@ -87,10 +89,15 @@ class ToolCall(BaseModel):
 
 
 class AskResponse(BaseModel):
-    """Response of POST /ask. generate_answer() returns this without latency_ms."""
+    """Response of POST /ask. generate_answer() returns this without latency_ms.
+
+    `route` is set only when the question asked for a route (see app/route.py);
+    the UI draws it on a map.
+    """
 
     answer: str
     refused: bool = False
     sources: list[Source] = Field(default_factory=list)
     tool_calls: list[ToolCall] = Field(default_factory=list)
+    route: Route | None = None
     latency_ms: int | None = None
