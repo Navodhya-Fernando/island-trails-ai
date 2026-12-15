@@ -90,5 +90,10 @@ def route_ready(stops: int) -> str:
                                   "Drag the map or hover a pin for its name.")
 
 
+def ask_start() -> str:
+    return guide_html("waving", "Tell me where you're starting from, "
+                                "and I'll draw the way on the map.")
+
+
 def ready() -> str:
     return guide_html("thumbs-up", "Fresh start. Where shall we go next?")

@@ -66,3 +66,56 @@ def test_regional_outfit_overrides_default(tmp_path):
     css = guide.guide_css(tmp_path)
     assert css.count("background-image") == 2
     assert 'data-region="NTH"' in css
+
+
+def test_answer_photo_block_has_credit_and_is_stripped_again():
+    from ui import photos as ph
+
+    store = {"CEN-05": {"name": "Sigiriya", "url": "https://upload.wikimedia.org/s.jpg",
+                        "page": "https://commons.wikimedia.org/wiki/File:S.jpg",
+                        "author": "Wrobell", "licence": "CC BY-SA 3.0"},
+             "CEN-06": {"name": "Dambulla", "url": "https://upload.wikimedia.org/d.jpg",
+                        "page": "", "author": "A (b)", "licence": ""}}
+    one = ph.photo_block(["CEN-05", "CEN-05"], store)
+    assert one.startswith("![Sigiriya](https://upload.wikimedia.org/s.jpg)")
+    assert "*Photo: Sigiriya by [Wrobell](https://commons.wikimedia.org/wiki/File:S.jpg)" in one
+    assert "CC BY-SA 3.0, via Wikimedia Commons*" in one
+    two = ph.photo_block(["CEN-05", "CEN-06", "XXX-01"], store)
+    assert two.count("![") == 2 and "*Photos:" in two and "Dambulla by A b" in two
+    assert ph.photo_block(["XXX-01"], store) == ""
+    answer = "Sigiriya is a rock fortress [1]."
+    assert ph.strip_photos(one + answer) == answer
+    assert ph.strip_photos(two + answer) == answer
+    assert ph.strip_photos(answer) == answer
+    assert ph.place_id_of("CEN-05-wikipedia-001") == "CEN-05"
+    brackets = dict(store["CEN-05"], page="https://commons.wikimedia.org/wiki/File:S_(1).jpg")
+    assert "File:S_%281%29.jpg)" in ph.photo_block(["X"], {"X": brackets})
+
+
+def test_source_card_shows_place_thumbnail(monkeypatch):
+    from ui import components, photos
+
+    monkeypatch.setattr(photos, "load_photos", lambda: {"CEN-05": {
+        "name": "Sigiriya", "url": "https://upload.wikimedia.org/s.jpg", "page": "",
+        "author": "Wrobell", "licence": "CC BY-SA 3.0"}})
+    html = components.sources_html([{"n": 1, "chunk_id": "CEN-05-wikipedia-001",
+                                     "title": "Sigiriya", "section": "Intro",
+                                     "source_url": "https://en.wikipedia.org/wiki/Sigiriya"}])
+    assert "it-thumb" in html and "upload.wikimedia.org/s.jpg" in html and "Wrobell" in html
+
+
+def test_photo_shown_only_the_first_time(monkeypatch):
+    from ui import photos as ph
+
+    store = {"CEN-05": {"name": "Sigiriya", "url": "https://upload.wikimedia.org/s_(1).jpg",
+                        "page": "", "author": "W", "licence": "CC0"}}
+    monkeypatch.setattr(ph, "load_photos", lambda: store)
+    sources = [{"chunk_id": "CEN-05-wikipedia-001"}]
+    first = ph.answer_photo(sources, [])
+    assert first.startswith("![Sigiriya]")
+    history = [{"role": "user", "content": "What is special about Sigiriya?"},
+               {"role": "assistant", "content": first + "Sigiriya is a rock [1]."}]
+    assert ph.answer_photo(sources, history) == ""
+    route = {"stops": [{"place_id": "START"}, {"place_id": "CEN-05"}]}
+    assert ph.route_photos(route, history) == ""
+    assert ph.route_photos(route, []).startswith("![Sigiriya]")
