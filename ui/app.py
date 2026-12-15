@@ -152,7 +152,7 @@ def build_app() -> gr.Blocks:
                              for t in EXAMPLES]
                 with gr.Row(elem_id="it-composer"):
                     question = gr.Textbox(
-                        placeholder="Ask Guide අයියා, e.g. Is Adam's Peak hard to climb?",
+                        placeholder="Ask Guide අයියා anything…",
                         show_label=False,
                         container=False,
                         lines=1,

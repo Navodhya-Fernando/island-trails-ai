@@ -222,7 +222,9 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
 }
 .it-chip:hover { background: #fff !important; color: var(--it-accent) !important; }
 
-#it-composer { flex: none; gap: 8px !important; align-items: stretch !important; }
+#it-composer { flex: none; gap: 8px !important; align-items: stretch !important; flex-wrap: nowrap !important; }
+#it-composer > .block { flex: 1 1 0 !important; min-width: 0 !important; }
+#it-composer textarea { white-space: nowrap; overflow-x: hidden; text-overflow: ellipsis; }
 #it-composer textarea { scrollbar-width: none; font-size: 16px !important; padding: 12px 14px !important; border-radius: 12px !important; }
 #it-send, #it-clear {
   min-width: 96px !important; white-space: nowrap !important; border-radius: 12px !important; font-size: 16px !important;
@@ -263,6 +265,20 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+/* ---- tablets and small laptops: slimmer side columns, roomier chat ---- */
+@media (min-width: 901px) and (max-width: 1280px) {
+  #it-main { gap: 12px !important; }
+  #it-main > #it-left { min-width: 196px !important; max-width: 196px; }
+  #it-main > #it-side-col { min-width: 230px !important; flex-grow: 1 !important; }
+  #it-main > #it-center { flex-grow: 3 !important; min-width: 0 !important; padding: 0 10px 10px !important; }
+  #it-regions label { font-size: 14px !important; padding: 6px 8px !important; }
+  .it-bubble { font-size: 14px; }
+  .it-header p { font-size: 14px; }
+  .it-chip { font-size: 14px !important; padding: 5px 12px !important; }
+  #it-send, #it-clear { min-width: 0 !important; padding: 0 14px !important; font-size: 15px !important; }
+  #it-chat .placeholder h2 { font-size: 28px; }
+}
+
 /* ---- phones and small tablets ---- */
 @media (max-width: 900px) {
   html, body { height: auto; overflow: auto; }
@@ -294,7 +310,6 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
   #it-chat { --chatbot-text-size: 16px; }
   #it-chat .avatar-container { width: 36px !important; height: 36px !important; min-width: 36px; }
   .it-chip { font-size: 14px !important; padding: 5px 12px !important; }
-  #it-composer > .block { flex: 1 1 0 !important; min-width: 0 !important; }
   #it-send, #it-clear { flex: none !important; width: auto !important; min-width: 0 !important; padding: 0 14px !important; font-size: 15px !important; }
 
   #it-side-col { overflow: visible; padding: 12px !important; }
