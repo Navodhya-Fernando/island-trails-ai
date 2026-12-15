@@ -1,61 +1,148 @@
-"""Answer generation: turn retrieved chunks into a cited answer, or refuse.
 
-TODO(Thivyashini): this is an extractive baseline so the API works end to end for
-Checkpoint 1. It copies the sentences that best match the question from the top
-search hits and cites each one. Replace the body of `generate_answer` with the Groq
-LLM (client, prompt, citation check) and keep its signature and return type, so
-app/main.py does not need to change:
-
-    generate_answer(question: str, hits: list[dict], history: list[ChatTurn] | None = None)
-        -> AskResponse   (latency_ms is filled in by the API)
-
-Rules the replacement must keep:
-- every fact in the answer has a [n] marker that matches `sources[n-1]`;
-- when the hits do not answer the question, return `refusal()`.
-"""
+"""Generate grounded answers from retrieved documents using Groq."""
 
 from __future__ import annotations
 
 import os
 import re
 
+from groq import APIError
+
+from app.config import get_settings
+from app.llm.client import get_groq_client
+from app.llm.prompts import SYSTEM_PROMPT, build_user_prompt
 from app.schemas import REFUSAL, AskResponse, ChatTurn, Source
 
-# A hit is used only when the reranker is fairly sure it is relevant. The cross-encoder
-# (ms-marco MiniLM) gives raw scores: above 0 means "relevant". Tune with real questions.
 MIN_SCORE = float(os.getenv("ANSWER_MIN_SCORE", "0.0"))
-MAX_SOURCES = 3            # cite at most this many chunks
-SENTENCES_PER_SOURCE = 2   # copy at most this many sentences from each chunk
+MAX_SOURCES = 3
 
-_STOPWORDS = {
-    "a", "an", "the", "is", "are", "was", "were", "be", "to", "of", "in", "on", "at", "for",
-    "and", "or", "it", "its", "this", "that", "what", "which", "who", "whom", "where", "when",
-    "why", "how", "do", "does", "did", "can", "could", "i", "me", "my", "we", "you", "your",
-    "there", "about", "from", "with", "by", "as", "any", "some", "tell", "much", "many",
-    "should", "would", "will", "visit", "sri", "lanka",
-}
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
-
-
-def _terms(text: str) -> set[str]:
-    words = re.findall(r"[a-z0-9]+", text.lower())
-    return {w for w in words if w not in _STOPWORDS and len(w) > 1}
-
-
-def _sentences(text: str) -> list[str]:
-    return [s.strip() for s in _SENTENCE_END.split(" ".join(text.split())) if s.strip()]
+_CITATION_PATTERN = re.compile(r"\[(\d+)\]")
 
 
 def refusal() -> AskResponse:
-    return AskResponse(answer=REFUSAL, refused=True, sources=[])
+    """Return the standard refusal response."""
+    return AskResponse(
+        answer=REFUSAL,
+        refused=True,
+        sources=[],
+    )
 
 
-def _best_sentences(question_terms: set[str], text: str) -> list[str]:
-    """The sentences of a chunk that share the most words with the question, in text order."""
-    sentences = _sentences(text)
-    scored = [(len(question_terms & _terms(s)), i) for i, s in enumerate(sentences)]
-    top = sorted((x for x in scored if x[0] > 0), key=lambda x: (-x[0], x[1]))[:SENTENCES_PER_SOURCE]
-    return [sentences[i] for _, i in sorted(top, key=lambda x: x[1])]
+def _generate_with_groq(
+    question: str,
+    hits: list[dict],
+    history: list[ChatTurn] | None = None,
+) -> str:
+    """Generate an answer using Groq and the retrieved documents."""
+    settings = get_settings()
+    client = get_groq_client()
+
+    user_prompt = build_user_prompt(question, hits, history)
+
+    try:
+        response = client.chat.completions.create(
+            model=settings.groq_model,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
+            max_completion_tokens=1024,
+        )
+    except APIError as exc:
+        raise RuntimeError(f"Groq API request failed: {exc}") from exc
+
+    answer = response.choices[0].message.content
+
+    if not answer:
+        raise RuntimeError("Groq returned an empty response.")
+
+    return answer.strip()
+
+
+def _all_sentences_cited(answer: str) -> bool:
+    """Check that every sentence ends with at least one citation."""
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", answer.strip())
+    citation_at_end = re.compile(r"(?:\[\d+\])+(?:[.!?])?$")
+
+    return all(
+        citation_at_end.search(sentence.strip())
+        for sentence in sentences
+        if sentence.strip()
+    )
+
+
+def _valid_citations(answer: str, document_count: int) -> bool:
+    """Check that citations refer only to provided documents."""
+    citations = _CITATION_PATTERN.findall(answer)
+
+    if not citations:
+        return False
+
+    return all(
+        1 <= int(number) <= document_count
+        for number in citations
+    )
+
+
+def _select_hits(hits: list[dict]) -> list[dict]:
+    """Select the highest-ranked relevant document chunks."""
+    eligible_hits = [
+        hit
+        for hit in hits
+        if float(hit.get("score", 0.0)) >= MIN_SCORE
+    ]
+
+    return eligible_hits[:MAX_SOURCES]
+
+
+def _finalize_citations(
+    answer: str,
+    hits: list[dict],
+) -> tuple[str, list[Source]] | None:
+    """Validate citations, renumber them, and build matching sources."""
+    if not _all_sentences_cited(answer):
+        return None
+
+    citation_numbers = _CITATION_PATTERN.findall(answer)
+
+    if not citation_numbers:
+        return None
+
+    numbers = {int(number) for number in citation_numbers}
+
+    if any(number < 1 or number > len(hits) for number in numbers):
+        return None
+
+    ordered_numbers = sorted(numbers)
+
+    new_numbers = {
+        old_number: new_number
+        for new_number, old_number in enumerate(ordered_numbers, start=1)
+    }
+
+    def replace_citation(match: re.Match[str]) -> str:
+        old_number = int(match.group(1))
+        return f"[{new_numbers[old_number]}]"
+
+    final_answer = _CITATION_PATTERN.sub(
+        replace_citation,
+        answer,
+    )
+
+    sources = [
+        Source(
+            n=new_number,
+            chunk_id=hits[old_number - 1]["chunk_id"],
+            place_name=hits[old_number - 1]["place_name"],
+            title=hits[old_number - 1]["title"],
+            section=hits[old_number - 1]["section"],
+            source_url=hits[old_number - 1]["source_url"],
+            date_downloaded=hits[old_number - 1]["date_downloaded"],
+        )
+        for new_number, old_number in enumerate(ordered_numbers, start=1)
+    ]
+
+    return final_answer, sources
 
 
 def generate_answer(
@@ -63,36 +150,36 @@ def generate_answer(
     hits: list[dict],
     history: list[ChatTurn] | None = None,
 ) -> AskResponse:
-    """Build a cited answer from search hits (best first), or refuse.
+    """Generate a grounded, cited answer using Groq, or refuse."""
+    selected_hits = _select_hits(hits)
 
-    `history` is accepted for follow-up questions but not used by this baseline.
-    """
-    question_terms = _terms(question)
-    if not question_terms:
+    if not selected_hits:
         return refusal()
 
-    parts: list[str] = []
-    sources: list[Source] = []
-    for hit in hits:
-        if len(sources) == MAX_SOURCES:
-            break
-        if float(hit.get("score", 0.0)) < MIN_SCORE:
-            continue
-        picked = _best_sentences(question_terms, hit["text"])
-        if not picked:
-            continue
-        n = len(sources) + 1
-        sources.append(Source(
-            n=n,
-            chunk_id=hit["chunk_id"],
-            place_name=hit["place_name"],
-            title=hit["title"],
-            section=hit["section"],
-            source_url=hit["source_url"],
-            date_downloaded=hit["date_downloaded"],
-        ))
-        parts.append(" ".join(picked) + f" [{n}]")
+    generated_answer = _generate_with_groq(
+        question,
+        selected_hits,
+        history,
+    )
 
-    if not sources:
+    if generated_answer == REFUSAL:
         return refusal()
-    return AskResponse(answer="\n\n".join(parts), refused=False, sources=sources)
+
+    if not _valid_citations(generated_answer, len(selected_hits)):
+        return refusal()
+
+    result = _finalize_citations(
+        generated_answer,
+        selected_hits,
+    )
+
+    if result is None:
+        return refusal()
+
+    final_answer, sources = result
+
+    return AskResponse(
+        answer=final_answer,
+        refused=False,
+        sources=sources,
+    )

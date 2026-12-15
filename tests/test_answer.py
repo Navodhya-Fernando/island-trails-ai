@@ -1,10 +1,17 @@
-"""Tests for the extractive answer baseline in app/llm/answer.py."""
 
+"""Tests for Groq-based answer generation."""
+
+import app.llm.answer as answer_module
 from app.llm.answer import generate_answer
 from app.schemas import REFUSAL
 
 
-def _hit(chunk_id: str, text: str, score: float = 3.0, place: str = "Sigiriya") -> dict:
+def _hit(
+    chunk_id: str,
+    text: str,
+    score: float = 3.0,
+    place: str = "Sigiriya",
+) -> dict:
     return {
         "chunk_id": chunk_id,
         "place_id": "CEN-01",
@@ -22,35 +29,118 @@ def _hit(chunk_id: str, text: str, score: float = 3.0, place: str = "Sigiriya") 
     }
 
 
-def test_answer_cites_each_source():
+def test_answer_cites_each_source(monkeypatch):
     hits = [
-        _hit("CEN-01-wikipedia-001", "Sigiriya is an ancient rock fortress. It has gardens."),
-        _hit("CEN-01-wikipedia-002", "King Kashyapa built the Sigiriya fortress in the 5th century."),
+        _hit(
+            "CEN-01-wikipedia-001",
+            "Sigiriya is an ancient rock fortress. It has gardens.",
+        ),
+        _hit(
+            "CEN-01-wikipedia-002",
+            "King Kashyapa built the Sigiriya fortress in the 5th century.",
+        ),
     ]
+
+    monkeypatch.setattr(
+        answer_module,
+        "_generate_with_groq",
+        lambda *args, **kwargs: (
+            "Sigiriya is an ancient rock fortress [1]. "
+            "King Kashyapa built it in the 5th century [2]."
+        ),
+    )
+
     resp = generate_answer("Who built the Sigiriya fortress?", hits)
+
     assert not resp.refused
     assert "[1]" in resp.answer and "[2]" in resp.answer
-    assert [s.n for s in resp.sources] == [1, 2]
+    assert [source.n for source in resp.sources] == [1, 2]
     assert resp.sources[1].chunk_id == "CEN-01-wikipedia-002"
     assert "Kashyapa" in resp.answer
 
 
 def test_no_hits_is_a_refusal():
     resp = generate_answer("Where is Sigiriya?", [])
-    assert resp.refused and resp.answer == REFUSAL and resp.sources == []
+
+    assert resp.refused
+    assert resp.answer == REFUSAL
+    assert resp.sources == []
 
 
 def test_low_score_hits_are_ignored():
-    resp = generate_answer("Where is Sigiriya?", [_hit("x", "Sigiriya is in Matale.", score=-5.0)])
+    resp = generate_answer(
+        "Where is Sigiriya?",
+        [_hit("x", "Sigiriya is in Matale.", score=-5.0)],
+    )
+
     assert resp.refused
+    assert resp.answer == REFUSAL
 
 
-def test_hits_that_share_no_words_are_ignored():
-    resp = generate_answer("Best pizza in Rome?", [_hit("x", "Sigiriya is a rock fortress.")])
+def test_model_refusal_is_returned(monkeypatch):
+    hits = [_hit("x", "Sigiriya is a rock fortress.")]
+
+    monkeypatch.setattr(
+        answer_module,
+        "_generate_with_groq",
+        lambda *args, **kwargs: REFUSAL,
+    )
+
+    resp = generate_answer("Best pizza in Rome?", hits)
+
     assert resp.refused
+    assert resp.answer == REFUSAL
+    assert resp.sources == []
 
 
-def test_at_most_three_sources():
-    hits = [_hit(f"c{i}", f"Sigiriya fact number {i}.") for i in range(6)]
+def test_at_most_three_sources(monkeypatch):
+    hits = [
+        _hit(f"c{i}", f"Sigiriya fact number {i}.")
+        for i in range(6)
+    ]
+
+    monkeypatch.setattr(
+        answer_module,
+        "_generate_with_groq",
+        lambda *args, **kwargs: (
+            "First fact [1]. Second fact [2]. Third fact [3]."
+        ),
+    )
+
     resp = generate_answer("Tell me about Sigiriya", hits)
+
+    assert not resp.refused
     assert len(resp.sources) == 3
+    assert [source.n for source in resp.sources] == [1, 2, 3]
+
+
+def test_uncited_sentence_is_rejected(monkeypatch):
+    hits = [_hit("x", "Sigiriya is a rock fortress.")]
+
+    monkeypatch.setattr(
+        answer_module,
+        "_generate_with_groq",
+        lambda *args, **kwargs: (
+            "Sigiriya is a rock fortress [1]. It has gardens."
+        ),
+    )
+
+    resp = generate_answer("Tell me about Sigiriya", hits)
+
+    assert resp.refused
+    assert resp.answer == REFUSAL
+
+
+def test_invalid_citation_is_rejected(monkeypatch):
+    hits = [_hit("x", "Sigiriya is a rock fortress.")]
+
+    monkeypatch.setattr(
+        answer_module,
+        "_generate_with_groq",
+        lambda *args, **kwargs: "Sigiriya is a fortress [2].",
+    )
+
+    resp = generate_answer("Tell me about Sigiriya", hits)
+
+    assert resp.refused
+    assert resp.answer == REFUSAL
