@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import logging
 import os
 import re
 
@@ -13,6 +12,7 @@ from app.config import get_settings
 from app.llm.client import get_groq_client
 from app.llm.prompts import SYSTEM_PROMPT, build_user_prompt
 from app.schemas import REFUSAL, AskResponse, ChatTurn, Source
+from app.telemetry import failure, groq_completion
 
 MIN_SCORE = float(os.getenv("ANSWER_MIN_SCORE", "0.0"))
 MAX_SOURCES = 3
@@ -22,9 +22,6 @@ _CITATION_LIST = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)+)\]")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 _LIST_PREFIX = re.compile(r"^\s*(?:[-*+\u2022]|\d+[.)])\s+")
 _POST_PUNCTUATION_CITATIONS = re.compile(r"([.!?])[ \t]+(\[\d+\](?:[ \t]*\[\d+\])*)")
-
-log = logging.getLogger("island_trails.answer")
-
 
 def refusal() -> AskResponse:
     """Return the standard refusal response."""
@@ -47,7 +44,8 @@ def _generate_with_groq(
     user_prompt = build_user_prompt(question, hits, history)
 
     try:
-        response = client.chat.completions.create(
+        response = groq_completion(
+            client, "generate",
             model=settings.groq_model,
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
@@ -56,18 +54,20 @@ def _generate_with_groq(
             max_completion_tokens=1024,
         )
     except APIError as exc:
-        raise RuntimeError(f"Groq API request failed: {exc}") from exc
+        raise RuntimeError("Groq API request failed.") from exc
 
     answer = response.choices[0].message.content
 
     if not answer:
+        failure("LLM_EMPTY_RESPONSE")
         raise RuntimeError("Groq returned an empty response.")
 
     return answer.strip()
 
 
 def _normalize_citations(answer: str) -> str:
-    """Write "[1, 2]" and "[1;2]" as "[1][2]"."""
+    """Normalize full-width, grouped and post-punctuation citations."""
+    answer = re.sub(r"【(\d+)】", r"[\1]", answer)
     answer = _CITATION_LIST.sub(
         lambda m: "".join(f"[{n.strip()}]" for n in re.split(r"[,;]", m.group(1))),
         answer,
@@ -211,7 +211,7 @@ def generate_answer(
     selected_hits = _select_hits(hits)
 
     if not selected_hits:
-        log.info("answer_refusal reason=%s hits=%d", "LOW_RELEVANCE_SCORE" if hits else "NO_RETRIEVAL_HITS", len(hits))
+        failure("LOW_RELEVANCE_SCORE" if hits else "NO_RETRIEVAL_HITS", hit_count=len(hits))
         return refusal()
 
     generated_answer = _generate_with_groq(
@@ -221,7 +221,7 @@ def generate_answer(
     )
 
     if REFUSAL.rstrip(".").lower() in generated_answer.lower() and len(generated_answer) < 120:
-        log.info("answer_refusal reason=LLM_REFUSAL")
+        failure("LLM_REFUSAL")
         return refusal()
 
     cleaned_answer = _keep_cited_sentences(
@@ -229,7 +229,7 @@ def generate_answer(
     )
 
     if not _valid_citations(cleaned_answer, len(selected_hits)):
-        log.warning("answer_refusal reason=NO_VALID_CITATIONS selected_hits=%d", len(selected_hits))
+        failure("NO_VALID_CITATIONS", hit_count=len(selected_hits))
         return refusal()
 
     result = _finalize_citations(
@@ -238,7 +238,7 @@ def generate_answer(
     )
 
     if result is None:
-        log.warning("answer_refusal reason=CITATION_VALIDATION_FAILED")
+        failure("CITATION_VALIDATION_FAILED")
         return refusal()
 
     final_answer, sources = result

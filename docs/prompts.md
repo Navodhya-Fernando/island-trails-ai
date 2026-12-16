@@ -50,3 +50,7 @@
 - Tested prompt generation with conversation history.
 - Tested follow-up rewriting using mocked Groq responses.
 - Five rewrite tests passed.
+
+## Citation formatting update - 2026-12-16
+
+Thivyashini (thivaa43), commit `9cf8703`, added full-width citation normalization. Integrated with the existing grouped and post-punctuation normalization using AI-assisted conflict resolution. ASCII citation instructions and a regression test preserve both changes.

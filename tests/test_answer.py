@@ -202,3 +202,14 @@ def test_orphan_citations_do_not_keep_uncited_lines(monkeypatch):
                         lambda *args: "Uncited text.\n[1]\nSigiriya is a fortress [1].")
     resp = generate_answer("What is Sigiriya?", [_hit("a", "Sigiriya is a fortress.")])
     assert resp.answer == "Sigiriya is a fortress [1]."
+
+
+def test_full_width_citations_are_normalized(monkeypatch):
+    hits = [_hit("a", "Sigiriya is a fortress."), _hit("b", "It has gardens.")]
+    monkeypatch.setattr(answer_module, "_generate_with_groq", lambda *args, **kwargs: (
+        "Sigiriya is a fortress 【1】. It has gardens. 【2】"
+    ))
+    resp = generate_answer("Tell me about Sigiriya", hits)
+    assert not resp.refused
+    assert resp.answer == "Sigiriya is a fortress [1]. It has gardens [2]."
+    assert [source.n for source in resp.sources] == [1, 2]

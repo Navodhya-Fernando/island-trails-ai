@@ -57,6 +57,17 @@ from app.schemas import (
     SearchHit,
     ToolCall,
 )
+from app.telemetry import (
+    READY,
+    answer_outcome,
+    event,
+    exception_fields,
+    failure,
+    hits_event,
+    install_middleware,
+    local_exporter,
+    stage,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX_DIR = ROOT / "data" / "index"
@@ -93,15 +104,22 @@ async def lifespan(_app: FastAPI):
 
     Skipped when the indexes are not built yet; /ask then answers with a clear 503.
     """
-    if indexes_ready():
-        try:
-            from app.search.hybrid import get_search_engine
+    with local_exporter():
+        READY.set(0)
+        if indexes_ready():
+            try:
+                from app.search.hybrid import get_search_engine
 
-            get_search_engine()
-            log.info("search engine loaded")
-        except Exception:  # the API must still start; /ask then reports the problem
-            log.exception("could not preload the search engine")
-    yield
+                with stage("startup_search"):
+                    get_search_engine()
+                READY.set(1)
+                log.info("search engine loaded")
+            except Exception as exc:  # noqa: BLE001 - preserve API liveness if preload fails
+                failure("SEARCH_PRELOAD_FAILED", **exception_fields(exc))
+        try:
+            yield
+        finally:
+            READY.set(0)
 
 
 app = FastAPI(
@@ -110,6 +128,7 @@ app = FastAPI(
     description="Answers questions about 70 Sri Lankan tourist places from our own documents, with sources.",
     lifespan=lifespan,
 )
+install_middleware(app)
 
 
 def get_search() -> SearchFn:
@@ -143,7 +162,10 @@ def province_name(value: str | None) -> str | None:
 
 def _run_search(search: SearchFn, query: str, k: int, province: str | None) -> list[dict]:
     try:
-        return search(query, k=k, province=province)
+        with stage("retrieval"):
+            hits = search(query, k=k, province=province)
+        READY.set(1)
+        return hits
     except FileNotFoundError as exc:
         raise HTTPException(
             status_code=503,
@@ -183,7 +205,9 @@ def _resolve_places(names: list[str]) -> list:
 
 
 def _route_answer(stops: list) -> AskResponse:
-    route = plan_route(stops)       # always starts at stops[0]
+    with stage("route"):
+        route = plan_route(stops)       # always starts at stops[0]
+    event("route_result", method=route.method, stop_count=len(route.stops))
     summary = (f"{len(route.stops)} stops, {route.distance_km:g} km, "
                f"{round(route.duration_min)} min ({route.method})")
     return AskResponse(
@@ -197,7 +221,8 @@ def _route_answer(stops: list) -> AskResponse:
 
 def _directions_answer(start_text: str, destinations: list) -> AskResponse:
     """Route from what the traveller typed (a town, an area, one of our places)."""
-    start, how = resolve_origin(start_text)
+    with stage("geocode"):
+        start, how = resolve_origin(start_text)
     destination = destinations[-1]
     if start is None:
         return AskResponse(
@@ -223,7 +248,10 @@ def route(request: RouteRequest) -> Route:
     stops = _resolve_places(request.places)
     if len(stops) < 2:
         raise HTTPException(status_code=422, detail="A route needs at least two different places.")
-    return plan_route(stops)
+    with stage("route"):
+        result = plan_route(stops)
+    event("route_result", method=result.method, stop_count=len(result.stops))
+    return result
 
 
 def _standalone_question(request: AskRequest, rewrite: RewriteFn) -> tuple[str, list[ToolCall]]:
@@ -239,9 +267,10 @@ def _standalone_question(request: AskRequest, rewrite: RewriteFn) -> tuple[str, 
     ):
         return question, []
     try:
-        standalone = (rewrite(question, request.history) or "").strip()
+        with stage("rewrite"):
+            standalone = (rewrite(question, request.history) or "").strip()
     except Exception as exc:  # noqa: BLE001 - a failed rewrite must not stop the answer
-        log.warning("follow-up rewrite failed, using the question as asked: %s", exc)
+        failure("REWRITE_FAILED", **exception_fields(exc))
         return question, []
     if not standalone or standalone == question.strip():
         return question, []
@@ -264,6 +293,7 @@ def ask(
     if destination is not None:
         response = _directions_answer(request.question, [destination])
         response.latency_ms = round((time.perf_counter() - started) * 1000)
+        answer_outcome(response)
         return response
 
     # Resolve sidebar-relative discovery without letting older route history
@@ -291,6 +321,7 @@ def ask(
                 )
             response.tool_calls = tool_calls + response.tool_calls
             response.latency_ms = round((time.perf_counter() - started) * 1000)
+            answer_outcome(response)
             return response
 
     if is_route_question(question):
@@ -299,6 +330,7 @@ def ask(
             response = _route_answer(stops)
             response.tool_calls = tool_calls + response.tool_calls
             response.latency_ms = round((time.perf_counter() - started) * 1000)
+            answer_outcome(response)
             log.info("ask route stops=%d method=%s", len(stops), response.route.method)
             return response
 
@@ -314,24 +346,28 @@ def ask(
                  [s.place_id for s in targets])
     else:
         effective = province
+    event("retrieval_scope", selected=province, effective=effective,
+          targets=[s.place_id for s in targets], conflict=conflict)
     hits = _run_search(search, question, settings.search_top_k, effective)
     if conflict:
         # Avoid incidental mentions from unrelated attractions in a conflicting
         # scope. If evidence is missing, refuse rather than invent an answer.
         target_ids = {s.place_id for s in targets}
         hits = [hit for hit in hits if hit.get("place_id") in target_ids]
-    log.info("retrieval selected=%s effective=%s hits=%s", province, effective,
-             [(h.get("chunk_id"), h.get("score")) for h in hits])
+    hits_event("selected_hits", hits)
     try:
-        response = answer(question, hits, request.history)
-    except Exception as exc:
-        log.warning("answer_fallback exception_type=%s", type(exc).__name__, exc_info=True)
-        response = extractive_answer(question, hits, request.history)
+        with stage("answer"):
+            response = answer(question, hits, request.history)
+    except Exception as exc:  # noqa: BLE001 - keep the existing extractive fallback
+        failure("EXTRACTIVE_FALLBACK", **exception_fields(exc))
+        with stage("extractive"):
+            response = extractive_answer(question, hits, request.history)
         tool_calls.append(ToolCall(name="extractive_backup", arguments={},
                                    result_summary="Groq was unavailable, so the answer "
                                                   "quotes the documents directly"))
     response.tool_calls = tool_calls + response.tool_calls
     response.latency_ms = round((time.perf_counter() - started) * 1000)
+    answer_outcome(response)
     log.info("ask province=%s hits=%d refused=%s latency_ms=%d",
              province, len(hits), response.refused, response.latency_ms)
     return response

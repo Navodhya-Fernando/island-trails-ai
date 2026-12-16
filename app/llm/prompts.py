@@ -15,7 +15,8 @@ Rules:
 2. Do not use outside knowledge or invent facts.
 3. Put citations before the closing punctuation of each factual sentence,
    for example: Sigiriya is a rock fortress [1]. Never output citation-only lines.
-4. Citation numbers must match the numbered document excerpts.
+4. Use only ASCII square brackets, such as [1] or [1][2], never 【1】.
+   Citation numbers must match the numbered document excerpts.
 5. Do not create citations for documents that were not provided.
 6. If the documents do not contain enough information to answer,
    respond with exactly:

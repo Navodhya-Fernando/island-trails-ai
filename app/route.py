@@ -20,6 +20,8 @@ from pathlib import Path
 import requests
 from pydantic import BaseModel, Field
 
+from app.telemetry import failure, stage
+
 ROOT = Path(__file__).resolve().parents[1]
 PLACE_META = ROOT / "data" / "places" / "place_meta.csv"
 OSRM_TRIP = "https://router.project-osrm.org/trip/v1/driving/"
@@ -240,9 +242,12 @@ def plan_route(stops: list[Stop], session: requests.Session | None = None) -> Ro
         raise ValueError("A route needs at least two places.")
     stops = stops[:MAX_STOPS]
     try:
-        return osrm_route(stops, session)
-    except (requests.RequestException, ValueError, KeyError, IndexError):
-        return estimate_route(stops)
+        with stage("osrm"):
+            return osrm_route(stops, session)
+    except (requests.RequestException, ValueError, KeyError, IndexError) as exc:
+        failure("ROUTING_FALLBACK", exception_type=type(exc).__name__)
+        with stage("route_estimate"):
+            return estimate_route(stops)
 
 
 # ---- words ----
