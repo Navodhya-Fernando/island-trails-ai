@@ -13,7 +13,13 @@ import gradio as gr
 from app.schemas import PROVINCES, AskRequest
 from ui import guide
 from ui.api_client import ask_backend, using_mock
-from ui.components import header_html, sources_html, window_bar
+from ui.components import (
+    header_html,
+    link_citations,
+    sources_html,
+    unlink_citations,
+    window_bar,
+)
 from ui.photos import answer_photo, route_photos, strip_photos
 from ui.regions import region_css, wall_html
 from ui.route_map import MAP_HEAD, map_html
@@ -35,6 +41,7 @@ FORCE_LIGHT_JS = """() => {
   }
 }"""
 REFUSED_PREFIX = "**Not in my documents.** "
+ERROR_PREFIX = "**Service error.** "
 EXAMPLES = [
     "What is special about Sigiriya?",
     "How do I get to Nine Arches Bridge?",
@@ -68,7 +75,29 @@ def _strip_prefix(message: dict) -> dict:
     content = message["content"]
     if message["role"] == "assistant" and isinstance(content, str):
         content = strip_photos(content).removeprefix(REFUSED_PREFIX)
+        content = unlink_citations(content)
     return {"role": message["role"], "content": content}
+
+
+def clean_history(history: list[dict]) -> list[dict]:
+    """Exclude failed exchanges from backend conversation history."""
+    cleaned = []
+
+    for message in history:
+        content = message.get("content", "")
+
+        if (
+            message["role"] == "assistant"
+            and isinstance(content, str)
+            and content.startswith(ERROR_PREFIX)
+        ):
+            if cleaned and cleaned[-1]["role"] == "user":
+                cleaned.pop()
+            continue
+
+        cleaned.append(_strip_prefix(message))
+
+    return cleaned
 
 
 def respond(question: str, history: list[dict], province: str):
@@ -84,22 +113,26 @@ def respond(question: str, history: list[dict], province: str):
 
     request = AskRequest(
         question=question,
-        history=[_strip_prefix(m) for m in history],
+        history=clean_history(history),
         province=None if province in (None, "", ALL) else province,
     )
     response = ask_backend(request)
 
-    answer = response["answer"]
+    answer = link_citations(response["answer"], response["sources"])
     route = response.get("route")
     tools = [t.get("name") for t in response.get("tool_calls", [])]
-    if response["refused"]:
+    if response.get("ui_error", False):
+        answer = ERROR_PREFIX + answer
+    elif response["refused"]:
         answer = REFUSED_PREFIX + answer
     elif route:
         answer = route_photos(route, history) + answer
     else:
         answer = answer_photo(response["sources"], history) + answer
     final = pending + [{"role": "assistant", "content": answer}]
-    if route:
+    if response.get("ui_error", False):
+        reaction = guide.ready()
+    elif route:
         reaction = guide.route_ready(len(route["stops"]))
     elif "ask_starting_point" in tools or "find_location" in tools:
         reaction = guide.ask_start()
@@ -108,7 +141,11 @@ def respond(question: str, history: list[dict], province: str):
     yield (
         "",
         final,
-        sources_html(response["sources"], response["tool_calls"]),
+        sources_html(
+            response["sources"],
+            response["tool_calls"],
+            response.get("latency_ms"),
+        ),
         reaction,
         map_html(route),
     )

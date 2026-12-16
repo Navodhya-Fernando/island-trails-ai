@@ -379,3 +379,17 @@ main.fillable { padding: 0 !important; min-height: 0 !important; height: 100% !i
   .it-map { height: 220px; }
   #it-chat .bot .prose img, #it-chat .message.bot img { height: 170px; }
 }
+
+
+.it-source-date {
+    display: block;
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 4px;
+}
+
+.it-response-time {
+    font-size: 12px;
+    color: #64748b;
+    margin: 6px 0 12px;
+}
