@@ -23,7 +23,7 @@ def test_empty_sources_and_tools():
     assert "Tools used" not in c.sources_html([])
     html = c.sources_html([], [{"name": "route", "arguments": {"a": 1},
                                 "result_summary": "3 stops"}])
-    assert "Tools used" in html and "3 stops" in html
+    assert "Tools used" not in html and "3 stops" not in html
 
 
 def test_header_badge_only_in_mock_mode():
@@ -120,6 +120,86 @@ def test_photo_shown_only_the_first_time(monkeypatch):
     assert ph.route_photos(route, history) == ""
     assert ph.route_photos(route, []).startswith("![Sigiriya]")
 
+def test_clean_history_excludes_failed_exchange():
+    from ui.app import ERROR_PREFIX, clean_history
+
+    history = [
+        {"role": "user", "content": "Tell me about Sigiriya"},
+        {"role": "assistant", "content": "Sigiriya is a rock fortress."},
+        {"role": "user", "content": "Where is Galle?"},
+        {"role": "assistant", "content": ERROR_PREFIX + "Backend unavailable."},
+    ]
+
+    result = clean_history(history)
+
+    assert result == history[:2]
+    assert len(history) == 4
+
+def test_source_download_date():
+    sources = [{
+        "n": 1,
+        "title": "Sigiriya",
+        "section": "History",
+        "source_url": "https://example.com/sigiriya",
+        "date_downloaded": "2026-12-12",
+    }]
+
+    assert "Downloaded: 2026-12-12" in c.sources_html(sources)
+
+
+def test_response_time():
+    assert "Response time: 0.85 s" in c.sources_html(
+        [], latency_ms=850
+    )
+
+
+def test_response_time_missing():
+    assert "Response time:" not in c.sources_html([])
+
+
+def test_clickable_citations():
+    sources = [{
+        "n": 1,
+        "source_url": "https://example.com/sigiriya",
+    }]
+
+    result = c.link_citations("Ancient fortress. [1]", sources)
+
+    assert "[[1]](<https://example.com/sigiriya>)" in result
+
+
+def test_grouped_citations():
+    sources = [
+        {"n": 1, "source_url": "https://example.com/one"},
+        {"n": 2, "source_url": "https://example.com/two"},
+    ]
+
+    result = c.link_citations("Ancient fortress. [1, 2]", sources)
+
+    assert "[[1]](<https://example.com/one>)" in result
+    assert "[[2]](<https://example.com/two>)" in result
+
+
+def test_unknown_citation():
+    assert c.link_citations("Unknown source. [9]", []) == (
+        "Unknown source. [9]"
+    )
+
+
+def test_unsafe_citation_url():
+    sources = [{"n": 1, "source_url": "javascript:alert(1)"}]
+
+    assert c.link_citations("Source. [1]", sources) == "Source. [1]"
+
+
+def test_restore_plain_citations():
+    answer = "Ancient fortress. [1]"
+    sources = [{"n": 1, "source_url": "https://example.com"}]
+
+    linked = c.link_citations(answer, sources)
+
+    assert c.unlink_citations(linked) == answer
+
 
 def test_shared_directory_does_not_show_misattributed_photo(monkeypatch):
     from ui import photos
@@ -131,3 +211,13 @@ def test_shared_directory_does_not_show_misattributed_photo(monkeypatch):
               "section": "Yapahuwa", "source_url": "https://www.srilanka.travel/buddhist-places/attractions"}
     assert photos.answer_photo([source]) == ""
     assert "it-thumb" not in c.sources_html([source])
+
+
+def test_adjacent_citations_are_linked():
+    sources = [
+        {"n": 1, "source_url": "https://example.com/one"},
+        {"n": 2, "source_url": "https://example.com/two"},
+    ]
+    result = c.link_citations("Ancient fortress [1][2].", sources)
+    assert "[[1]](<https://example.com/one>)" in result
+    assert "[[2]](<https://example.com/two>)" in result

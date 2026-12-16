@@ -6,6 +6,7 @@ Kept free of Gradio imports so they can be unit-tested on their own.
 from __future__ import annotations
 
 import json
+import re
 from html import escape
 from urllib.parse import urlparse
 
@@ -55,7 +56,55 @@ def _tools_html(tool_calls: list[dict]) -> str:
     return '<h3>Tools used</h3><ul class="it-tools">' + "".join(rows) + "</ul>"
 
 
-def sources_html(sources: list[dict], tool_calls: list[dict] | None = None) -> str:
+
+def link_citations(answer: str, sources: list[dict]) -> str:
+    """Convert numbered citations into clickable Markdown links."""
+    urls = {}
+
+    for source in sources:
+        url = str(source.get("source_url", ""))
+        parsed = urlparse(url)
+
+        if parsed.scheme in ("http", "https") and parsed.netloc:
+            urls[str(source["n"])] = url
+
+    def replace(match: re.Match) -> str:
+        numbers = match.group(1).split(",")
+        links = []
+
+        for number in numbers:
+            number = number.strip()
+            url = urls.get(number)
+
+            if url:
+                links.append(f"[[{number}]](<{url}>)")
+            else:
+                links.append(f"[{number}]")
+
+        return " ".join(links)
+
+    return re.sub(
+        r"(?<!\[)\[(\d+(?:\s*,\s*\d+)*)\](?!\()",
+        replace,
+        answer,
+    )
+
+
+def unlink_citations(answer: str) -> str:
+    """Restore plain citation numbers for backend history."""
+    return re.sub(
+        r"\[\[(\d+)\]\]\(<https?://[^>\n]+>\)",
+        r"[\1]",
+        answer,
+    )
+
+
+
+def sources_html(
+    sources: list[dict],
+    tool_calls: list[dict] | None = None,
+    latency_ms: int | None = None,
+) -> str:
     """Source list for the side panel. Each number matches an [n] in the answer."""
     if not sources:
         body = (
@@ -66,6 +115,7 @@ def sources_html(sources: list[dict], tool_calls: list[dict] | None = None) -> s
         items = []
         for src in sources:
             url = str(src.get("source_url", ""))
+            downloaded = escape(str(src.get("date_downloaded") or "Not available"))
             photo = thumb(str(src.get("chunk_id", ""))) if photo_safe_source(src) else None
             pic = (f'<span class="it-thumb" style="background-image:url(\'{escape(photo["url"], quote=True)}\')" '
                    f'title="Photo: {escape(photo["author"], quote=True)}, '
@@ -76,8 +126,21 @@ def sources_html(sources: list[dict], tool_calls: list[dict] | None = None) -> s
                 f'<span class="it-num">{int(src.get("n", 0))}</span>'
                 f"<span class=\"it-src-text\"><strong>{escape(str(src.get('title', '')))}</strong>"
                 f"<em>{escape(str(src.get('section', '')))}, {escape(_domain(url))}</em>"
+                f'<small class="it-source-date">Downloaded: {downloaded}</small>'
                 f"</span>{pic}</a></li>"
             )
         body = '<ol class="it-sources">' + "".join(items) + "</ol>"
-    tools = _tools_html(tool_calls) if tool_calls else ""
-    return f'<div class="it-side"><h2>Where this comes from</h2>{body}{tools}</div>'
+    # Technical tool traces belong in developer telemetry, not the public UI.
+    tools = ""
+
+    timing = ""
+    if latency_ms is not None:
+        timing = (
+            f'<p class="it-response-time">'
+            f'Response time: {latency_ms / 1000:.2f} s</p>'
+        )
+
+    return (
+        '<div class="it-side"><h2>Where this comes from</h2>'
+        f"{timing}{body}{tools}</div>"
+    )
