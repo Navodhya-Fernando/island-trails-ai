@@ -274,3 +274,19 @@ def test_named_attraction_overrides_conflicting_sidebar(monkeypatch):
 def test_general_discovery_keeps_sidebar():
     _client().post("/ask", json={"question": "What can I visit?", "province": "NCP"})
     assert calls[-1]["province"] == "North Central"
+
+
+def test_sidebar_relative_question_uses_selected_region_not_history():
+    from app.main import get_rewriter
+
+    def wrong_rewrite(q, h):
+        raise AssertionError("Sidebar-relative question must not be rewritten")
+
+    client = _client()
+    app.dependency_overrides[get_rewriter] = lambda: wrong_rewrite
+    client.post("/ask", json={
+        "question": "What can I visit in this region?", "province": "NCP",
+        "history": [{"role": "assistant", "content": "A route to Sigiriya"}],
+    })
+    assert calls[-1]["query"] == "What can I visit in North Central?"
+    assert calls[-1]["province"] == "North Central"

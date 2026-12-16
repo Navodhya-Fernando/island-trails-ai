@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field
 from app.config import get_settings
 from app.directions import (
     ask_origin_text,
+    destination_query,
     is_directions_question,
     origin_in_question,
     pending_destination,
@@ -265,12 +266,18 @@ def ask(
         response.latency_ms = round((time.perf_counter() - started) * 1000)
         return response
 
-    question, tool_calls = _standalone_question(request, rewrite)
+    # Resolve sidebar-relative discovery without letting older route history
+    # rewrite the selected region into an unrelated attraction.
+    if province and re.search(r"\bthis (?:region|province)\b", request.question, re.IGNORECASE):
+        question = re.sub(r"\bthis (?:region|province)\b", province, request.question, flags=re.IGNORECASE)
+        tool_calls = []
+    else:
+        question, tool_calls = _standalone_question(request, rewrite)
 
     # 2. "How do I get to Sigiriya?" -> ask where they start, or route straight away
     #    when the question already says "from ...".
     if is_directions_question(question):
-        targets = find_places(question)
+        targets = find_places(destination_query(question))
         if targets:
             start = origin_in_question(question)
             if start:

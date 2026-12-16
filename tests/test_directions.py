@@ -48,3 +48,25 @@ def test_resolve_origin_prefers_our_places_then_openstreetmap():
     assert stop is COLOMBO and how == "OpenStreetMap"
     stop, how = d.resolve_origin("Atlantis", PLACES, lookup=lambda name: None)
     assert stop is None
+
+
+def test_town_origin_does_not_resolve_to_landmark():
+    museum = Stop(place_id="WST-01", place_name="Colombo National Museum", province="Western",
+                  lat=6.91, lon=79.86)
+    places = {**PLACES, museum.place_id: museum}
+    stop, how = d.resolve_origin("I am staying in Colombo", places, lookup=lambda name: COLOMBO)
+    assert stop is COLOMBO and how == "OpenStreetMap"
+    stop, how = d.resolve_origin("Colombo National Museum", places, lookup=lambda name: None)
+    assert stop == museum and how == "our places"
+    assert d.resolve_origin("Colombo", places, lookup=lambda name: None) == (None, "")
+
+
+def test_city_alias_is_geocoded_instead_of_temple():
+    kandy = Stop(place_id="START", place_name="Kandy", province="", lat=7.29, lon=80.64)
+    assert d.resolve_origin("Kandy", PLACES, lookup=lambda name: kandy) == (kandy, "OpenStreetMap")
+
+
+def test_origin_is_removed_before_matching_destinations():
+    assert d.origin_in_question("How do I get from Colombo to Sigiriya?") == "Colombo"
+    assert "Colombo" not in d.destination_query("How do I get to Sigiriya from Colombo?")
+    assert "Sigiriya" in d.destination_query("How do I get from Colombo to Sigiriya?")

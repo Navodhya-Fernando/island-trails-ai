@@ -10,3 +10,7 @@ First pass on a separate branch, based on the 15 December merge. ChatGPT assiste
 - Full telemetry, quota collection, semantic citation checks, metadata migration and live benchmark verification remain pending.
 
 No live provider or local test execution was performed by ChatGPT for this commit. Run Ruff and pytest and test with the actual corpus before merging.
+
+## Live-test follow-up (16 December)
+
+The developer reported Ruff clean and 104 tests passing before the second batch. Live screenshots confirmed cross-region Sigiriya retrieval and directions follow-up, but exposed citation-only bullets and Colombo resolving to the National Museum. The second batch normalizes post-punctuation citations, rejects orphan citations, distinguishes exact attraction origins from towns, removes explicit origins from destination matching, and resolves sidebar-relative discovery against the selected province. New tests need to run in CI and locally. The source panel remains latest-response-only; per-answer source navigation and the separate developer console are deferred.
