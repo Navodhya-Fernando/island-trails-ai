@@ -7,6 +7,7 @@ from functools import lru_cache
 from app.search.bm25 import BM25Search
 from app.search.dense import DenseSearch
 from app.search.reranker import CrossEncoderReranker
+from app.telemetry import hits_event, stage
 
 RRF_K = 60
 CANDIDATE_K = 20
@@ -96,31 +97,39 @@ class HybridSearch:
         if province is not None:
             province = province.strip() or None
 
-        bm25_hits = self.bm25.search(
-            query=query,
-            k=CANDIDATE_K,
-            province=province,
-        )
+        with stage("bm25"):
+            bm25_hits = self.bm25.search(
+                query=query,
+                k=CANDIDATE_K,
+                province=province,
+            )
+        hits_event("bm25_hits", bm25_hits)
 
-        dense_hits = self.dense.search(
-            query=query,
-            k=CANDIDATE_K,
-            province=province,
-        )
+        with stage("dense"):
+            dense_hits = self.dense.search(
+                query=query,
+                k=CANDIDATE_K,
+                province=province,
+            )
+        hits_event("dense_hits", dense_hits)
 
-        fused_hits = reciprocal_rank_fusion(
-            [bm25_hits, dense_hits],
-            rrf_k=RRF_K,
-        )
+        with stage("fusion"):
+            fused_hits = reciprocal_rank_fusion(
+                [bm25_hits, dense_hits],
+                rrf_k=RRF_K,
+            )
+        hits_event("fusion_hits", fused_hits)
 
         if not fused_hits:
             return []
 
-        results = self.reranker.rerank(
-            query=query,
-            hits=fused_hits,
-            k=k,
-        )
+        with stage("rerank"):
+            results = self.reranker.rerank(
+                query=query,
+                hits=fused_hits,
+                k=k,
+            )
+        hits_event("rerank_hits", results)
 
         return results
 
