@@ -59,6 +59,30 @@ def test_answer_cites_each_source(monkeypatch):
     assert "Kashyapa" in resp.answer
 
 
+def test_full_width_citations_are_normalized(monkeypatch):
+    hits = [
+        _hit("CEN-01-wikipedia-001", "Sigiriya is an ancient rock fortress."),
+        _hit("CEN-01-wikipedia-002", "It has beautiful gardens."),
+    ]
+
+    monkeypatch.setattr(
+        answer_module,
+        "_generate_with_groq",
+        lambda *args, **kwargs: (
+            "Sigiriya is an ancient rock fortress 【1】. "
+            "It has beautiful gardens 【2】."
+        ),
+    )
+
+    resp = generate_answer("Tell me about Sigiriya.", hits)
+
+    assert not resp.refused
+    assert "[1]" in resp.answer
+    assert "[2]" in resp.answer
+    assert "【" not in resp.answer
+    assert [source.n for source in resp.sources] == [1, 2]
+
+
 def test_no_hits_is_a_refusal():
     resp = generate_answer("Where is Sigiriya?", [])
 

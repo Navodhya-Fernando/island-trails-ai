@@ -19,6 +19,11 @@ MAX_SOURCES = 3
 _CITATION_PATTERN = re.compile(r"\[(\d+)\]")
 
 
+def _normalize_citations(answer: str) -> str:
+    """Convert full-width citation brackets to standard brackets."""
+    return re.sub(r"【(\d+)】", r"[\1]", answer)
+
+
 def refusal() -> AskResponse:
     """Return the standard refusal response."""
     return AskResponse(
@@ -164,6 +169,8 @@ def generate_answer(
 
     if generated_answer == REFUSAL:
         return refusal()
+
+    generated_answer = _normalize_citations(generated_answer)
 
     if not _valid_citations(generated_answer, len(selected_hits)):
         return refusal()
