@@ -56,3 +56,7 @@ Stop stack with docker compose --env-file observability/.env -f observability/co
 ## Limitations
 
 AI-assisted code, not executed against Docker or live Groq in this environment. Review and run local tests before merging. Existing UI error-handling PR #27 is separate; public tools-used panel remains unchanged. Single-process telemetry only; request IDs in structured logs, not Prometheus labels. No public developer navigation. Logs are selected diagnostic events rather than indiscriminate raw application logs.
+
+## V2 dashboard
+
+Latest observed stage durations complement p95 when traffic is sparse. Quota values are provider snapshots, not a guaranteed current balance. Dashboard timestamps are displayed in browser-local time. Benchmark runs are initiated manually from the authenticated console; they send repository test questions to the real API, sequentially, and persist results under logs/benchmarks. Automatic checks measure response format, expected source coverage and refusal behaviour, not factual correctness. Review answer text manually. No provider switching, distributed tracing or host/container monitoring is included in V2.

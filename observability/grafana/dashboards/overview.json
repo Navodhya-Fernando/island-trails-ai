@@ -2,7 +2,7 @@
   "uid": "island-overview",
   "title": "Island Trails | Developer Observability",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "5s",
   "time": {
     "from": "now-1h",
@@ -27,12 +27,45 @@
         {
           "refId": "A",
           "expr": "up{job=\"island-trails\"}",
-          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}"
+          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}",
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Unknown",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Offline",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Online",
+                  "color": "green"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -43,7 +76,8 @@
           ],
           "values": false
         },
-        "colorMode": "value"
+        "colorMode": "value",
+        "graphMode": "none"
       }
     },
     {
@@ -64,12 +98,45 @@
         {
           "refId": "A",
           "expr": "island_search_ready",
-          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}"
+          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}",
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Unknown",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not ready",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Ready",
+                  "color": "green"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -80,7 +147,8 @@
           ],
           "values": false
         },
-        "colorMode": "value"
+        "colorMode": "value",
+        "graphMode": "none"
       }
     },
     {
@@ -101,12 +169,18 @@
         {
           "refId": "A",
           "expr": "sum(increase(island_http_requests_total[1m]))",
-          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}"
+          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}",
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Unknown"
         },
         "overrides": []
       },
@@ -117,7 +191,8 @@
           ],
           "values": false
         },
-        "colorMode": "value"
+        "colorMode": "value",
+        "graphMode": "none"
       }
     },
     {
@@ -138,12 +213,18 @@
         {
           "refId": "A",
           "expr": "island_groq_quota{kind=\"requests_remaining\"}",
-          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}"
+          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}",
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Unknown"
         },
         "overrides": []
       },
@@ -154,7 +235,8 @@
           ],
           "values": false
         },
-        "colorMode": "value"
+        "colorMode": "value",
+        "graphMode": "none"
       }
     },
     {
@@ -175,12 +257,18 @@
         {
           "refId": "A",
           "expr": "island_groq_quota{kind=\"tokens_remaining\"}",
-          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}"
+          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}",
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Unknown"
         },
         "overrides": []
       },
@@ -191,7 +279,8 @@
           ],
           "values": false
         },
-        "colorMode": "value"
+        "colorMode": "value",
+        "graphMode": "none"
       }
     },
     {
@@ -212,12 +301,34 @@
         {
           "refId": "A",
           "expr": "time() - island_groq_quota_updated_seconds{kind=\"requests_remaining\"} and island_groq_quota_updated_seconds{kind=\"requests_remaining\"} > 0",
-          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}"
+          "legendFormat": "{{stage}} {{outcome}} {{reason}} {{kind}}",
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Unknown",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 300
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -228,7 +339,8 @@
           ],
           "values": false
         },
-        "colorMode": "value"
+        "colorMode": "value",
+        "graphMode": "none"
       }
     },
     {
@@ -345,7 +457,8 @@
         },
         "overrides": []
       },
-      "options": {}
+      "options": {},
+      "description": "Requires multiple observations; see latest stage duration for sparse traffic."
     },
     {
       "id": 11,
@@ -444,7 +557,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 64,
+        "y": 80,
         "w": 24,
         "h": 12
       },
@@ -458,6 +571,123 @@
         "showTime": true,
         "sortOrder": "Descending"
       }
+    },
+    {
+      "id": 15,
+      "title": "Latest stage duration",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "island-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "island_stage_last_seconds",
+          "legendFormat": "{{stage}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 16,
+      "title": "Process resident memory",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "island-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "process_resident_memory_bytes",
+          "legendFormat": "{{stage}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 17,
+      "title": "Daily quota remaining %",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "island-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * scalar(island_groq_quota{kind=\"requests_remaining\"}) / scalar(island_groq_quota{kind=\"request_limit\"})",
+          "legendFormat": "{{stage}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 18,
+      "title": "Minute token quota remaining %",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "island-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * scalar(island_groq_quota{kind=\"tokens_remaining\"}) / scalar(island_groq_quota{kind=\"token_limit\"})",
+          "legendFormat": "{{stage}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {}
     }
-  ]
+  ],
+  "timezone": "browser"
 }

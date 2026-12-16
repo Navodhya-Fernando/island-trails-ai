@@ -20,6 +20,8 @@ REQUEST_ID: ContextVar[str] = ContextVar("request_id", default="")
 HTTP = Counter("island_http_requests", "Completed API requests", ["endpoint", "status"])
 LATENCY = Histogram("island_http_duration_seconds", "API latency", ["endpoint"])
 STAGES = Histogram("island_stage_duration_seconds", "Pipeline stage latency", ["stage", "outcome"])
+LAST_STAGE = Gauge("island_stage_last_seconds", "Last observed stage latency", ["stage"])
+STAGE_COUNT = Counter("island_stage_observations", "Stage observations", ["stage"])
 OUTCOMES = Counter("island_answer_outcomes", "Answer outcomes", ["outcome"])
 FAILURES = Counter("island_failures", "Pipeline failure reasons", ["reason"])
 LLM = Counter("island_llm_calls", "Logical model calls", ["operation", "outcome"])
@@ -84,6 +86,8 @@ def stage(name: str):
     finally:
         elapsed = time.perf_counter() - started
         STAGES.labels(name, outcome).observe(elapsed)
+        LAST_STAGE.labels(name).set(elapsed)
+        STAGE_COUNT.labels(name).inc()
         event("stage", stage=name, outcome=outcome, duration_ms=round(elapsed * 1000, 2))
 
 
@@ -177,7 +181,7 @@ def answer_outcome(response) -> None:
         outcome = "generated"
     OUTCOMES.labels(outcome).inc()
     event("answer_outcome", outcome=outcome, source_ids=[s.chunk_id for s in response.sources],
-          latency_ms=response.latency_ms)
+          latency_ms=response.latency_ms, fallback="extractive_backup" in tools)
 
 
 def install_middleware(app) -> None:
