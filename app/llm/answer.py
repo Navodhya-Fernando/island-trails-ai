@@ -20,6 +20,8 @@ MAX_SOURCES = 3
 _CITATION_PATTERN = re.compile(r"\[(\d+)\]")
 _CITATION_LIST = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)+)\]")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
+_LIST_PREFIX = re.compile(r"^\s*(?:[-*+\u2022]|\d+[.)])\s+")
+_POST_PUNCTUATION_CITATIONS = re.compile(r"([.!?])[ \t]+(\[\d+\](?:[ \t]*\[\d+\])*)")
 
 log = logging.getLogger("island_trails.answer")
 
@@ -66,10 +68,21 @@ def _generate_with_groq(
 
 def _normalize_citations(answer: str) -> str:
     """Write "[1, 2]" and "[1;2]" as "[1][2]"."""
-    return _CITATION_LIST.sub(
+    answer = _CITATION_LIST.sub(
         lambda m: "".join(f"[{n.strip()}]" for n in re.split(r"[,;]", m.group(1))),
         answer,
     )
+    # Keep citations with their preceding sentence, even if the model puts
+    # them after the punctuation. Never attach citations across line breaks.
+    return _POST_PUNCTUATION_CITATIONS.sub(
+        lambda m: f" {m.group(2)}{m.group(1)}", answer,
+    )
+
+
+def _has_claim(part: str) -> bool:
+    """Reject citation-only lines, list markers and punctuation."""
+    text = _CITATION_PATTERN.sub("", _LIST_PREFIX.sub("", part))
+    return any(char.isalpha() for char in text)
 
 
 def _keep_cited_sentences(answer: str, document_count: int) -> str:
@@ -85,15 +98,16 @@ def _keep_cited_sentences(answer: str, document_count: int) -> str:
 
     kept_lines = []
     for line in answer.splitlines():
+        prefix = _LIST_PREFIX.match(line)
+        content = _LIST_PREFIX.sub("", line)
         kept = [
             part.strip()
-            for part in _SENTENCE_SPLIT.split(_CITATION_PATTERN.sub(valid, line))
-            if _CITATION_PATTERN.search(part)
+            for part in _SENTENCE_SPLIT.split(_CITATION_PATTERN.sub(valid, content))
+            if _CITATION_PATTERN.search(part) and _has_claim(part)
         ]
         if kept:
-            prefix = re.match(r"\s*(?:[-*\u2022]|\d+[.)])\s+", line)
             body = " ".join(kept)
-            if prefix and not body.startswith(prefix.group(0).strip()):
+            if prefix:
                 body = prefix.group(0).strip() + " " + body
             kept_lines.append(body)
         elif kept_lines and kept_lines[-1] != "":
@@ -103,9 +117,15 @@ def _keep_cited_sentences(answer: str, document_count: int) -> str:
 
 def _all_sentences_cited(answer: str) -> bool:
     """Check that every sentence contains at least one citation."""
-    sentences = _SENTENCE_SPLIT.split(answer.strip())
-    lines = [part for sentence in sentences for part in sentence.splitlines()]
-    return all(_CITATION_PATTERN.search(part) for part in lines if part.strip())
+    parts = [
+        part.strip()
+        for line in answer.splitlines()
+        for part in _SENTENCE_SPLIT.split(_LIST_PREFIX.sub("", line))
+        if part.strip()
+    ]
+    return bool(parts) and all(
+        _CITATION_PATTERN.search(part) and _has_claim(part) for part in parts
+    )
 
 
 def _valid_citations(answer: str, document_count: int) -> bool:
@@ -191,6 +211,7 @@ def generate_answer(
     selected_hits = _select_hits(hits)
 
     if not selected_hits:
+        log.info("answer_refusal reason=%s hits=%d", "LOW_RELEVANCE_SCORE" if hits else "NO_RETRIEVAL_HITS", len(hits))
         return refusal()
 
     generated_answer = _generate_with_groq(
@@ -200,6 +221,7 @@ def generate_answer(
     )
 
     if REFUSAL.rstrip(".").lower() in generated_answer.lower() and len(generated_answer) < 120:
+        log.info("answer_refusal reason=LLM_REFUSAL")
         return refusal()
 
     cleaned_answer = _keep_cited_sentences(
@@ -207,8 +229,7 @@ def generate_answer(
     )
 
     if not _valid_citations(cleaned_answer, len(selected_hits)):
-        log.warning("answer refused: no valid citations in the model reply: %r",
-                    generated_answer[:500])
+        log.warning("answer_refusal reason=NO_VALID_CITATIONS selected_hits=%d", len(selected_hits))
         return refusal()
 
     result = _finalize_citations(
@@ -217,7 +238,7 @@ def generate_answer(
     )
 
     if result is None:
-        log.warning("answer refused by the citation check: %r", generated_answer[:500])
+        log.warning("answer_refusal reason=CITATION_VALIDATION_FAILED")
         return refusal()
 
     final_answer, sources = result

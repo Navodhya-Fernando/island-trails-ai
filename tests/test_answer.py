@@ -172,3 +172,33 @@ def test_invalid_citation_is_rejected(monkeypatch):
 
     assert resp.refused
     assert resp.answer == REFUSAL
+
+
+def test_citations_after_punctuation_keep_the_claim(monkeypatch):
+    hits = [_hit("a", "Visit Minneriya National Park."), _hit("b", "See Anuradhapura.")]
+    monkeypatch.setattr(answer_module, "_generate_with_groq", lambda *args: (
+        "- Visit Minneriya National Park. [1]\n"
+        "2. See Anuradhapura. [2]\n"
+        "These are popular destinations. [1, 2] Enjoy your trip."
+    ))
+    resp = generate_answer("What can I visit?", hits)
+    assert not resp.refused
+    assert "- Visit Minneriya National Park [1]." in resp.answer
+    assert "2. See Anuradhapura [2]." in resp.answer
+    assert "These are popular destinations [1][2]." in resp.answer
+    assert "Enjoy" not in resp.answer
+
+
+def test_citation_only_bullets_are_refused(monkeypatch):
+    monkeypatch.setattr(answer_module, "_generate_with_groq",
+                        lambda *args: "- [1]\n2. [1]\n[1]")
+    resp = generate_answer("What can I visit?", [_hit("a", "Sigiriya is a fortress.")])
+    assert resp.refused and resp.answer == REFUSAL
+    assert not resp.sources
+
+
+def test_orphan_citations_do_not_keep_uncited_lines(monkeypatch):
+    monkeypatch.setattr(answer_module, "_generate_with_groq",
+                        lambda *args: "Uncited text.\n[1]\nSigiriya is a fortress [1].")
+    resp = generate_answer("What is Sigiriya?", [_hit("a", "Sigiriya is a fortress.")])
+    assert resp.answer == "Sigiriya is a fortress [1]."
