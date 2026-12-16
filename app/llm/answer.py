@@ -66,7 +66,8 @@ def _generate_with_groq(
 
 
 def _normalize_citations(answer: str) -> str:
-    """Write "[1, 2]" and "[1;2]" as "[1][2]"."""
+    """Normalize full-width, grouped and post-punctuation citations."""
+    answer = re.sub(r"【(\d+)】", r"[\1]", answer)
     answer = _CITATION_LIST.sub(
         lambda m: "".join(f"[{n.strip()}]" for n in re.split(r"[,;]", m.group(1))),
         answer,
