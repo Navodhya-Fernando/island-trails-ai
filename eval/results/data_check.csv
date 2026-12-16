@@ -1,0 +1,11 @@
+province,total_chunks,short_chunks,duplicate_text_chunks,expected_places,covered_places,zero_chunk_places,missing_place_ids,missing_place_names,coverage_percent,failed_sources,failed_urls
+Central,264,40,0,15,15,0,,,100.0,0,
+North Central,302,23,0,12,12,0,,,100.0,0,
+Southern,313,42,0,12,12,0,,,100.0,0,
+Uva,89,44,0,7,7,0,,,100.0,0,
+Western,144,14,0,7,7,0,,,100.0,1,WST-01 https://www.museum.gov.lk/v1/museum/colombo (HTTP 500)
+North Western,102,11,0,5,5,0,,,100.0,0,
+Sabaragamuwa,67,14,0,5,5,0,,,100.0,0,
+Northern,43,7,0,3,3,0,,,100.0,0,
+Eastern,116,12,0,4,4,0,,,100.0,1,"EST-03 https://www.mwfc.gov.lk/wp-content/uploads/2023/07/E-Book-1-.-Publication-English.pdf (SSLError: HTTPSConnectionPool(host='www.mwfc.gov.lk', port=443): Max retries exceeded with url: /wp-content/uploads/2023/07/E-Book-1-.-Publication-English.pdf (Caused by SSLError(SSLCertVerificationError(1, ""[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate i)"
+General,216,9,0,0,0,0,,,,0,
