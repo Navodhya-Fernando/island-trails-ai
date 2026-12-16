@@ -1,6 +1,7 @@
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
+import { questions, startRun, getRun, listRuns, stopRun } from "./benchmark.mjs";
 
 const password = process.env.DEV_CONSOLE_PASSWORD;
 if (!password) throw new Error("Set DEV_CONSOLE_PASSWORD before starting.");
@@ -18,6 +19,10 @@ const queries = {
   quotaAge: "island_groq_quota_updated_seconds",
   tokens: "sum by(operation,kind)(island_llm_tokens_total)",
   llm: "sum by(operation,outcome)(island_llm_calls_total)",
+  memory: "process_resident_memory_bytes",
+  cpu: "rate(process_cpu_seconds_total[1m])",
+  lastStages: "island_stage_last_seconds",
+  stageCounts: "island_stage_observations_total",
   stages: "histogram_quantile(0.95,sum by(le,stage)(rate(island_stage_duration_seconds_bucket[5m])))",
 };
 async function getJson(url) {
@@ -55,9 +60,26 @@ http.createServer(async (req,res) => {
     res.writeHead(401, {"WWW-Authenticate":'Basic realm="Island Trails Developers"', "Cache-Control":"no-store"});
     return res.end("Authentication required");
   }
-  if (req.method !== "GET") return send(res,405,"text/plain","Method not allowed");
+  if (!["GET","POST"].includes(req.method)) return send(res,405,"text/plain","Method not allowed");
+  if (req.method==="POST" && (req.headers.origin!=="http://127.0.0.1:3001" && req.headers.origin!=="http://localhost:3001" || req.headers["x-island-action"]!=="benchmark")) return send(res,403,"text/plain","Forbidden");
   const url = new URL(req.url,"http://127.0.0.1");
   try {
+    if (req.method==="POST") {
+      if(url.pathname==="/api/benchmark/start") {
+        let raw="";for await(const chunk of req){raw+=chunk;if(raw.length>8192)return send(res,413,"text/plain","Too large")}
+        const body=JSON.parse(raw);if(!Array.isArray(body.ids)||body.ids.length>23)return send(res,400,"text/plain","Invalid selection");
+        const run=await startRun(body.ids,body.stopOnFallback!==false);return send(res,202,"application/json",JSON.stringify(run));
+      }
+      if(url.pathname==="/api/benchmark/stop")return send(res,200,"application/json",JSON.stringify({stopped:stopRun(url.searchParams.get("id"))}));
+      return send(res,404,"text/plain","Not found");
+    }
+    if(url.pathname==="/api/benchmark/questions")return send(res,200,"application/json",JSON.stringify(await questions()));
+    if(url.pathname==="/api/benchmark/runs")return send(res,200,"application/json",JSON.stringify(await listRuns()));
+    if(url.pathname==="/api/benchmark/run")return send(res,200,"application/json",JSON.stringify(await getRun(url.searchParams.get("id")||"")));
+    if(url.pathname==="/api/history") {
+      const now=Math.floor(Date.now()/1000), series={requests:"sum(rate(island_http_requests_total[2m])) * 60",latency:"histogram_quantile(0.95,sum by(le)(rate(island_http_duration_seconds_bucket[5m])))",memory:"process_resident_memory_bytes / 1048576"};
+      const data=await Promise.all(Object.entries(series).map(async ([k,q])=>{try{const p=new URLSearchParams({query:q,start:String(now-3600),end:String(now),step:"30"});return [k,(await getJson("http://127.0.0.1:9090/api/v1/query_range?"+p)).data.result[0]?.values||[]]}catch{return [k,[]]}}));return send(res,200,"application/json",JSON.stringify(Object.fromEntries(data)));
+    }
     if (url.pathname === "/") return send(res,200,"text/html; charset=utf-8",html);
     if (url.pathname === "/console.js") return send(res,200,"text/javascript",script);
     if (url.pathname === "/style.css") return send(res,200,"text/css",css);
