@@ -1,0 +1,24 @@
+qid,province,type,bm25_recall_at_5,bm25_mrr,hybrid_recall_at_5,hybrid_mrr,reranker_recall_at_5,reranker_mrr
+Q01,North Western,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q02,North Western,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q03,Southern,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q04,Southern,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q05,Central,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q06,Central,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q07,North Central,normal,1.0,0.5,1.0,0.5,1.0,0.5
+Q08,Sabaragamuwa,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q09,Western,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q10,Western,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q11,Uva,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q12,Uva,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q13,Eastern,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q14,Eastern,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q15,Northern,multi_hop,1.0,1.0,1.0,1.0,1.0,1.0
+Q16,Northern,unanswerable,N/A,N/A,N/A,N/A,N/A,N/A
+Q17,Sabaragamuwa,unanswerable,N/A,N/A,N/A,N/A,N/A,N/A
+Q18,Sabaragamuwa,follow_up,1.0,1.0,1.0,1.0,1.0,1.0
+Q19,Eastern,follow_up,1.0,0.3333,1.0,1.0,1.0,0.5
+Q20,Northern,normal,1.0,1.0,1.0,1.0,1.0,1.0
+Q21,Northern,follow_up,1.0,1.0,1.0,1.0,1.0,1.0
+Q22,Western,unanswerable,N/A,N/A,N/A,N/A,N/A,N/A
+Q23,Western,multi_hop,1.0,1.0,0.5,1.0,1.0,1.0
