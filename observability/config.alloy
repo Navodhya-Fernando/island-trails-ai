@@ -1,0 +1,13 @@
+local.file_match "island" {
+  path_targets = [{"__path__" = "/var/log/island/telemetry.jsonl", "job" = "island-trails"}]
+  sync_period = "5s"
+}
+loki.source.file "island" {
+  targets = local.file_match.island.targets
+  forward_to = [loki.write.local.receiver]
+}
+loki.write "local" {
+  endpoint {
+    url = "http://127.0.0.1:3100/loki/api/v1/push"
+  }
+}
