@@ -18,9 +18,9 @@ from itertools import pairwise
 from pathlib import Path
 
 import requests
+from pydantic import BaseModel, Field
 
 from app.telemetry import failure, stage
-from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parents[1]
 PLACE_META = ROOT / "data" / "places" / "place_meta.csv"

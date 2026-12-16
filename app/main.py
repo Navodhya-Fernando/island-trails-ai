@@ -57,9 +57,17 @@ from app.schemas import (
     SearchHit,
     ToolCall,
 )
-
-from app.telemetry import (READY, answer_outcome, event, exception_fields, failure,
-                           hits_event, install_middleware, local_exporter, stage)
+from app.telemetry import (
+    READY,
+    answer_outcome,
+    event,
+    exception_fields,
+    failure,
+    hits_event,
+    install_middleware,
+    local_exporter,
+    stage,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX_DIR = ROOT / "data" / "index"
@@ -106,7 +114,7 @@ async def lifespan(_app: FastAPI):
                     get_search_engine()
                 READY.set(1)
                 log.info("search engine loaded")
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - preserve API liveness if preload fails
                 failure("SEARCH_PRELOAD_FAILED", **exception_fields(exc))
         try:
             yield
@@ -350,7 +358,7 @@ def ask(
     try:
         with stage("answer"):
             response = answer(question, hits, request.history)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - keep the existing extractive fallback
         failure("EXTRACTIVE_FALLBACK", **exception_fields(exc))
         with stage("extractive"):
             response = extractive_answer(question, hits, request.history)

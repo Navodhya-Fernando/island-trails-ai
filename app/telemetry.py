@@ -8,7 +8,7 @@ import time
 import traceback
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from uuid import uuid4
@@ -47,7 +47,7 @@ for _kind in _HEADERS.values():
 def event(name: str, **fields) -> None:
     """Call only with safe, explicitly selected fields, never arbitrary request content."""
     payload = {
-        "time": datetime.now(timezone.utc).isoformat(),
+        "time": datetime.now(UTC).isoformat(),
         "request_id": REQUEST_ID.get(),
         "event": name,
         **fields,

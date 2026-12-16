@@ -8,8 +8,8 @@ from app.llm.prompts import (
     REWRITE_SYSTEM_PROMPT,
     build_rewrite_prompt,
 )
-from app.telemetry import failure, groq_completion
 from app.schemas import ChatTurn
+from app.telemetry import failure, groq_completion
 
 
 def _rewrite_with_groq(

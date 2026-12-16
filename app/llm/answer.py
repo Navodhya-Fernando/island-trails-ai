@@ -11,8 +11,8 @@ from groq import APIError
 from app.config import get_settings
 from app.llm.client import get_groq_client
 from app.llm.prompts import SYSTEM_PROMPT, build_user_prompt
-from app.telemetry import failure, groq_completion
 from app.schemas import REFUSAL, AskResponse, ChatTurn, Source
+from app.telemetry import failure, groq_completion
 
 MIN_SCORE = float(os.getenv("ANSWER_MIN_SCORE", "0.0"))
 MAX_SOURCES = 3
