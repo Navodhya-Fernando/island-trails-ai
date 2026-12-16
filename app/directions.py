@@ -13,7 +13,7 @@ from functools import lru_cache
 
 import requests
 
-from app.route import UA, Stop, find_places, in_sri_lanka_bounds, load_places
+from app.route import ALIASES, UA, Stop, find_places, in_sri_lanka_bounds, load_places
 
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 # The question Guide Aiya asks; the API recognises its own question in the history.
@@ -26,7 +26,8 @@ DIRECTIONS = re.compile(
     r"\b(how (?:do|can|could|would|should|will) (?:i|we) (?:get|go|reach|travel|drive)"
     r"|how to (?:get|go|reach|travel)|directions?|get there|go there|reach there"
     r"|way to)\b", re.IGNORECASE)
-_FROM = re.compile(r"\bfrom\s+(.+?)\s*(?:[?.!]|$)", re.IGNORECASE)
+_FROM = re.compile(r"\bfrom\s+(.+?)(?=\s+to\s+|[?.!]|$)", re.IGNORECASE)
+_TOWN_ALIASES = {"kandy", "nuwara eliya", "galle", "jaffna", "ella", "nallur"}
 _FILLER = re.compile(
     r"^(?:i(?:'m| am)?\s+(?:staying|starting|based|leaving|coming)?\s*(?:in|at|near|from)?"
     r"|(?:we|i)\s+(?:are|will be)\s+(?:staying|starting)\s+(?:in|at|near|from)"
@@ -42,6 +43,11 @@ def origin_in_question(text: str) -> str | None:
     """'How do I get to Sigiriya from Colombo?' -> 'Colombo'."""
     m = _FROM.search(text)
     return clean_origin(m.group(1)) if m else None
+
+
+def destination_query(text: str) -> str:
+    """Remove a named origin before matching destinations."""
+    return _FROM.sub("", text)
 
 
 def clean_origin(text: str) -> str:
@@ -103,9 +109,17 @@ def resolve_origin(text: str, places: dict[str, Stop] | None = None,
     lookup = lookup or geocode
     name = clean_origin(text)
     places = load_places() if places is None else places
-    found = find_places(name, places)
-    if found:
-        return found[0], "our places"
+    # Exact attraction names (or specific attraction aliases) can be resolved
+    # locally. A partial name or town alias must not silently become a landmark.
+    def normalized(value: str) -> str:
+        return " ".join(re.sub(r"[^\w]+", " ", value.casefold()).split())
+
+    key = normalized(name)
+    for place in places.values():
+        names = {place.place_name, re.sub(r"\s*\(.*?\)", "", place.place_name)}
+        names.update(alias for alias in ALIASES.get(place.place_id, []) if alias not in _TOWN_ALIASES)
+        if key and key in {normalized(value) for value in names}:
+            return place, "our places"
     stop = lookup(name)
     return stop, ("OpenStreetMap" if stop else "")
 

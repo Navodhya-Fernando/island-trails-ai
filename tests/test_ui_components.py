@@ -23,7 +23,7 @@ def test_empty_sources_and_tools():
     assert "Tools used" not in c.sources_html([])
     html = c.sources_html([], [{"name": "route", "arguments": {"a": 1},
                                 "result_summary": "3 stops"}])
-    assert "Tools used" in html and "3 stops" in html
+    assert "Tools used" not in html and "3 stops" not in html
 
 
 def test_header_badge_only_in_mock_mode():
@@ -199,3 +199,25 @@ def test_restore_plain_citations():
     linked = c.link_citations(answer, sources)
 
     assert c.unlink_citations(linked) == answer
+
+
+def test_shared_directory_does_not_show_misattributed_photo(monkeypatch):
+    from ui import photos
+
+    monkeypatch.setattr(photos, "load_photos", lambda: {"NCP-02": {
+        "name": "Ruwanwelisaya", "url": "https://example.com/stupa.jpg",
+        "page": "", "author": "A", "licence": "CC0"}})
+    source = {"n": 1, "chunk_id": "NCP-02-official-098", "title": "Buddhist Places",
+              "section": "Yapahuwa", "source_url": "https://www.srilanka.travel/buddhist-places/attractions"}
+    assert photos.answer_photo([source]) == ""
+    assert "it-thumb" not in c.sources_html([source])
+
+
+def test_adjacent_citations_are_linked():
+    sources = [
+        {"n": 1, "source_url": "https://example.com/one"},
+        {"n": 2, "source_url": "https://example.com/two"},
+    ]
+    result = c.link_citations("Ancient fortress [1][2].", sources)
+    assert "[[1]](<https://example.com/one>)" in result
+    assert "[[2]](<https://example.com/two>)" in result

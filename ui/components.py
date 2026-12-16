@@ -10,7 +10,7 @@ import re
 from html import escape
 from urllib.parse import urlparse
 
-from ui.photos import thumb
+from ui.photos import photo_safe_source, thumb
 
 
 def place_id_from_chunk(chunk_id: str) -> str:
@@ -84,7 +84,7 @@ def link_citations(answer: str, sources: list[dict]) -> str:
         return " ".join(links)
 
     return re.sub(
-        r"(?<!\[)\[(\d+(?:\s*,\s*\d+)*)\](?![\[(])",
+        r"(?<!\[)\[(\d+(?:\s*,\s*\d+)*)\](?!\()",
         replace,
         answer,
     )
@@ -116,7 +116,7 @@ def sources_html(
         for src in sources:
             url = str(src.get("source_url", ""))
             downloaded = escape(str(src.get("date_downloaded") or "Not available"))
-            photo = thumb(str(src.get("chunk_id", "")))
+            photo = thumb(str(src.get("chunk_id", ""))) if photo_safe_source(src) else None
             pic = (f'<span class="it-thumb" style="background-image:url(\'{escape(photo["url"], quote=True)}\')" '
                    f'title="Photo: {escape(photo["author"], quote=True)}, '
                    f'{escape(photo["licence"], quote=True)}, Wikimedia Commons"></span>'
@@ -130,7 +130,8 @@ def sources_html(
                 f"</span>{pic}</a></li>"
             )
         body = '<ol class="it-sources">' + "".join(items) + "</ol>"
-    tools = _tools_html(tool_calls) if tool_calls else ""
+    # Technical tool traces belong in developer telemetry, not the public UI.
+    tools = ""
 
     timing = ""
     if latency_ms is not None:
