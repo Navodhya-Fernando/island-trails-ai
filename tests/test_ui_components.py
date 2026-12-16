@@ -51,7 +51,7 @@ def test_guide_poses_and_messages():
     assert 'data-pose="waving"' in guide.welcome()
     assert 'data-pose="phone"' in guide.thinking() and "it-dots" in guide.thinking()
     assert 'data-pose="pointing"' in guide.answered(refused=False)
-    assert "find that in my notes" in guide.answered(refused=True)
+    assert "more specific travel question" in guide.answered(refused=True)
     assert 'data-pose="waving"' in guide.guide_html("nonsense", "hi")
     assert "&lt;b&gt;" in guide.guide_html("phone", "<b>")
     assert "வணக்கம்" in guide.region_message("NTH")

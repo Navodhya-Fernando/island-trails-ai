@@ -10,6 +10,7 @@ import re
 from html import escape
 from urllib.parse import urlparse
 
+from ui.messages import SOURCE_MESSAGES
 from ui.photos import photo_safe_source, thumb
 
 
@@ -26,7 +27,7 @@ def header_html(mock: bool) -> str:
         '<span class="it-avatar" role="img" aria-label="Guide අයියා"></span>'
         '<h1 lang="si">Guide <span>අයියා</span></h1>'
         "<p>Your Sri Lankan travel buddy from Island Trails. "
-        "Every answer shows where it came from.</p>"
+        "Explore attractions and driving routes, with references for factual answers.</p>"
         f"{badge}</header>"
     )
 
@@ -104,13 +105,13 @@ def sources_html(
     sources: list[dict],
     tool_calls: list[dict] | None = None,
     latency_ms: int | None = None,
+    *,
+    state: str = "idle",
 ) -> str:
     """Source list for the side panel. Each number matches an [n] in the answer."""
     if not sources:
-        body = (
-            '<p class="it-empty">After you ask a question, the pages used for the '
-            "answer are listed here. Open one to check the details.</p>"
-        )
+        message = SOURCE_MESSAGES.get(state, SOURCE_MESSAGES["info"])
+        body = f'<p class="it-empty" role="status">{escape(message)}</p>'
     else:
         items = []
         for src in sources:
@@ -134,13 +135,13 @@ def sources_html(
     tools = ""
 
     timing = ""
-    if latency_ms is not None:
+    if latency_ms is not None and state not in ("error", "searching", "social"):
         timing = (
             f'<p class="it-response-time">'
             f'Response time: {latency_ms / 1000:.2f} s</p>'
         )
 
     return (
-        '<div class="it-side"><h2>Where this comes from</h2>'
+        '<div class="it-side"><h2>Sources &amp; travel information</h2>'
         f"{timing}{body}{tools}</div>"
     )

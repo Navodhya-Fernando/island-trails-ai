@@ -47,7 +47,7 @@ def test_unreachable_backend_gives_a_readable_message(monkeypatch):
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         body = api_client.ask_backend(AskRequest(question="Sigiriya?"), client=client)
     assert body["refused"] is True
-    assert "could not be reached" in body["answer"]
+    assert "trouble connecting" in body["answer"]
 
 def test_backend_timeout(monkeypatch):
     monkeypatch.setenv("API_URL", "http://backend.test")
@@ -79,7 +79,7 @@ def test_backend_busy(monkeypatch):
             )
 
         assert body["ui_error"] is True
-        assert "currently busy" in body["answer"]
+        assert "temporarily busy" in body["answer"]
 
 
 def test_backend_server_error(monkeypatch):
@@ -111,7 +111,7 @@ def test_invalid_json_response(monkeypatch):
         )
 
     assert body["ui_error"] is True
-    assert "unexpected response" in body["answer"]
+    assert "couldn\'t complete your answer" in body["answer"]
 
 
 def test_invalid_response_structure(monkeypatch):
@@ -127,4 +127,4 @@ def test_invalid_response_structure(monkeypatch):
         )
 
     assert body["ui_error"] is True
-    assert "unexpected response" in body["answer"]
+    assert "couldn\'t complete your answer" in body["answer"]

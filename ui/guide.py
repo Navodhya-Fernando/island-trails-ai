@@ -12,6 +12,7 @@ import base64
 from html import escape
 from pathlib import Path
 
+from ui.messages import GUIDE_MESSAGES
 from ui.regions import REGIONS
 
 GUIDE_DIR = Path(__file__).with_name("assets") / "guide"
@@ -66,7 +67,7 @@ def guide_html(pose: str, message: str, thinking: bool = False) -> str:
 def region_message(code: str | None) -> str:
     r = REGIONS.get(code or "ALL", REGIONS["ALL"])
     if code in (None, "", "ALL"):
-        return f"{r['greet']} I'm Guide අයියා. Pick a region or ask me anything."
+        return f"{r['greet']} I'm Guide අයියා. Choose a region or ask about travel in Sri Lanka."
     return f"{r['greet']} Welcome to {r['native']}. {r['line']}"
 
 
@@ -75,14 +76,11 @@ def welcome() -> str:
 
 
 def thinking() -> str:
-    return guide_html("phone", "Let me check my notes", thinking=True)
+    return for_state("searching")
 
 
 def answered(refused: bool) -> str:
-    if refused:
-        return guide_html("phone", "I couldn't find that in my notes. Try another "
-                                   "place, or pick a different region.")
-    return guide_html("pointing", "Here you go! The pages I used are on the right.")
+    return for_state("unavailable" if refused else "answer")
 
 
 def route_ready(stops: int) -> str:
@@ -97,3 +95,9 @@ def ask_start() -> str:
 
 def ready() -> str:
     return guide_html("thumbs-up", "Fresh start. Where shall we go next?")
+
+
+def for_state(state: str) -> str:
+    """One consistent companion message per response state."""
+    pose, message = GUIDE_MESSAGES.get(state, GUIDE_MESSAGES["info"])
+    return guide_html(pose, message, thinking=state == "searching")

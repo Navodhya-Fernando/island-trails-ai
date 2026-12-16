@@ -7,13 +7,17 @@ the mock in ui/mock_api.py, so the screen can be worked on without the backend.
 
 from __future__ import annotations
 
+import logging
 import os
 
 import httpx
 from pydantic import ValidationError
 
 from app.schemas import AskRequest, AskResponse
+from ui.messages import ERROR_MESSAGES
 from ui.mock_api import mock_ask
+
+log = logging.getLogger("island_trails.ui")
 
 TIMEOUT_SECONDS = 120   # the first question loads the search models, which takes a while
 
@@ -53,46 +57,22 @@ def ask_backend(request: AskRequest, client: httpx.Client | None = None) -> dict
         return AskResponse.model_validate(resp.json()).model_dump(mode="json")
 
     except httpx.TimeoutException:
-        message = (
-            "The request is taking longer than expected. "
-            "Please try again."
-        )
-
+        code = "timeout"
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
-
-        if status in (429, 503):
-            message = (
-                "The service is currently busy. "
-                "Please try again shortly."
-            )
-        elif status >= 500:
-            message = (
-                "The server is experiencing a temporary problem. "
-                "Please try again later."
-            )
-        else:
-            message = (
-                "The server could not process your request. "
-                "Please try again."
-            )
-
+        code = "busy" if status in (429, 503) else "server" if status >= 500 else "request"
     except httpx.HTTPError:
-        message = (
-            "The backend could not be reached. "
-            "Please check your connection and try again."
-        )
-
+        code = "connection"
     except (ValidationError, ValueError):
-        message = (
-            "An unexpected response was received from the server. "
-            "Please try again."
-        )
+        code = "invalid_response"
 
-    result = AskResponse(
-        answer=message,
-        refused=True,
-    ).model_dump(mode="json")
+    return error_response(code)
 
-    result["ui_error"] = True
+
+def error_response(code: str) -> dict:
+    """Return safe public copy; never include response bodies or exception details."""
+    code = code if code in ERROR_MESSAGES else "unexpected"
+    log.warning("ui_request_failed code=%s", code)
+    result = AskResponse(answer=ERROR_MESSAGES[code], refused=True).model_dump(mode="json")
+    result.update(ui_error=True, ui_error_code=code)
     return result

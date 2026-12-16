@@ -28,7 +28,7 @@ MAP_HEAD = f"""
       maxZoom: 18, attribution: "&copy; OpenStreetMap contributors"
     }}).addTo(map);
     var line = L.polyline(r.geometry, {{ color: accent, weight: 5, opacity: 0.9,
-                                          className: "it-route-line" }}).addTo(map);
+                                          className: "it-route-line", dashArray: r.estimated ? "8 8" : null }}).addTo(map);
     r.stops.forEach(function (s, i) {{
       L.marker([s.lat, s.lon], {{ icon: L.divIcon({{ className: "it-pin",
         html: "<span>" + (i + 1) + "</span>", iconSize: [30, 30], iconAnchor: [15, 15] }}) }})
@@ -59,10 +59,11 @@ def map_html(route: dict | None) -> str:
         "stops": [{"place_name": s["place_name"], "lat": s["lat"], "lon": s["lon"]}
                   for s in route["stops"]],
         "geometry": route.get("geometry") or [[s["lat"], s["lon"]] for s in route["stops"]],
+        "estimated": route.get("method") != "osrm",
     }
     stops = " → ".join(escape(s["place_name"]) for s in route["stops"])
     how = ("Road route from OpenStreetMap (OSRM)" if route.get("method") == "osrm"
-           else "Estimated: straight lines between stops")
+           else "Rough estimate: straight lines, not road directions")
     return (
         '<section class="it-map-card">'
         f'<div class="it-map" data-route="{escape(json.dumps(data), quote=True)}" '
