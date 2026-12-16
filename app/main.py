@@ -317,7 +317,7 @@ def ask(
              [(h.get("chunk_id"), h.get("score")) for h in hits])
     try:
         response = answer(question, hits, request.history)
-    except Exception as exc:  # noqa: BLE001 - e.g. no GROQ_API_KEY, no internet, Groq error
+    except Exception as exc:
         log.warning("answer_fallback exception_type=%s", type(exc).__name__, exc_info=True)
         response = extractive_answer(question, hits, request.history)
         tool_calls.append(ToolCall(name="extractive_backup", arguments={},
