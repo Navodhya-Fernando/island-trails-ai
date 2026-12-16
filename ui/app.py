@@ -13,7 +13,13 @@ import gradio as gr
 from app.schemas import PROVINCES, AskRequest
 from ui import guide
 from ui.api_client import ask_backend, using_mock
-from ui.components import header_html, sources_html, window_bar
+from ui.components import (
+    header_html,
+    link_citations,
+    sources_html,
+    unlink_citations,
+    window_bar,
+)
 from ui.photos import answer_photo, route_photos, strip_photos
 from ui.regions import region_css, wall_html
 from ui.route_map import MAP_HEAD, map_html
@@ -69,6 +75,7 @@ def _strip_prefix(message: dict) -> dict:
     content = message["content"]
     if message["role"] == "assistant" and isinstance(content, str):
         content = strip_photos(content).removeprefix(REFUSED_PREFIX)
+        content = unlink_citations(content)
     return {"role": message["role"], "content": content}
 
 
@@ -111,7 +118,7 @@ def respond(question: str, history: list[dict], province: str):
     )
     response = ask_backend(request)
 
-    answer = response["answer"]
+    answer = link_citations(response["answer"], response["sources"])
     route = response.get("route")
     tools = [t.get("name") for t in response.get("tool_calls", [])]
     if response.get("ui_error", False):
@@ -134,7 +141,11 @@ def respond(question: str, history: list[dict], province: str):
     yield (
         "",
         final,
-        sources_html(response["sources"], response["tool_calls"]),
+        sources_html(
+            response["sources"],
+            response["tool_calls"],
+            response.get("latency_ms"),
+        ),
         reaction,
         map_html(route),
     )

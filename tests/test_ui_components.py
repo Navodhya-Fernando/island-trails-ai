@@ -134,3 +134,68 @@ def test_clean_history_excludes_failed_exchange():
 
     assert result == history[:2]
     assert len(history) == 4
+
+def test_source_download_date():
+    sources = [{
+        "n": 1,
+        "title": "Sigiriya",
+        "section": "History",
+        "source_url": "https://example.com/sigiriya",
+        "date_downloaded": "2026-12-12",
+    }]
+
+    assert "Downloaded: 2026-12-12" in c.sources_html(sources)
+
+
+def test_response_time():
+    assert "Response time: 0.85 s" in c.sources_html(
+        [], latency_ms=850
+    )
+
+
+def test_response_time_missing():
+    assert "Response time:" not in c.sources_html([])
+
+
+def test_clickable_citations():
+    sources = [{
+        "n": 1,
+        "source_url": "https://example.com/sigiriya",
+    }]
+
+    result = c.link_citations("Ancient fortress. [1]", sources)
+
+    assert "[[1]](<https://example.com/sigiriya>)" in result
+
+
+def test_grouped_citations():
+    sources = [
+        {"n": 1, "source_url": "https://example.com/one"},
+        {"n": 2, "source_url": "https://example.com/two"},
+    ]
+
+    result = c.link_citations("Ancient fortress. [1, 2]", sources)
+
+    assert "[[1]](<https://example.com/one>)" in result
+    assert "[[2]](<https://example.com/two>)" in result
+
+
+def test_unknown_citation():
+    assert c.link_citations("Unknown source. [9]", []) == (
+        "Unknown source. [9]"
+    )
+
+
+def test_unsafe_citation_url():
+    sources = [{"n": 1, "source_url": "javascript:alert(1)"}]
+
+    assert c.link_citations("Source. [1]", sources) == "Source. [1]"
+
+
+def test_restore_plain_citations():
+    answer = "Ancient fortress. [1]"
+    sources = [{"n": 1, "source_url": "https://example.com"}]
+
+    linked = c.link_citations(answer, sources)
+
+    assert c.unlink_citations(linked) == answer
