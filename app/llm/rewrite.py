@@ -1,5 +1,7 @@
 """Rewrite follow-up questions into standalone questions using Groq."""
 
+import logging
+
 from groq import APIError
 
 from app.config import get_settings
@@ -54,7 +56,8 @@ def rewrite_question(
 
     try:
         rewritten_question = _rewrite_with_groq(question, history)
-    except RuntimeError:
+    except RuntimeError as exc:
+        logging.getLogger(__name__).warning("rewrite_failed exception_type=%s", type(exc).__name__)
         return question
 
     return rewritten_question or question

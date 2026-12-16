@@ -191,6 +191,7 @@ def generate_answer(
     selected_hits = _select_hits(hits)
 
     if not selected_hits:
+        log.info("answer_refusal reason=%s hits=%d", "LOW_RELEVANCE_SCORE" if hits else "NO_RETRIEVAL_HITS", len(hits))
         return refusal()
 
     generated_answer = _generate_with_groq(
@@ -200,6 +201,7 @@ def generate_answer(
     )
 
     if REFUSAL.rstrip(".").lower() in generated_answer.lower() and len(generated_answer) < 120:
+        log.info("answer_refusal reason=LLM_REFUSAL")
         return refusal()
 
     cleaned_answer = _keep_cited_sentences(
@@ -207,8 +209,7 @@ def generate_answer(
     )
 
     if not _valid_citations(cleaned_answer, len(selected_hits)):
-        log.warning("answer refused: no valid citations in the model reply: %r",
-                    generated_answer[:500])
+        log.warning("answer_refusal reason=NO_VALID_CITATIONS selected_hits=%d", len(selected_hits))
         return refusal()
 
     result = _finalize_citations(
@@ -217,7 +218,7 @@ def generate_answer(
     )
 
     if result is None:
-        log.warning("answer refused by the citation check: %r", generated_answer[:500])
+        log.warning("answer_refusal reason=CITATION_VALIDATION_FAILED")
         return refusal()
 
     final_answer, sources = result

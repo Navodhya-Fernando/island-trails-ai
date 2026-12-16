@@ -19,6 +19,7 @@ versions) can swap them without touching this file. Settings come from app/confi
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Callable
 from contextlib import asynccontextmanager
@@ -229,6 +230,13 @@ def _standalone_question(request: AskRequest, rewrite: RewriteFn) -> tuple[str, 
     question = request.question
     if not request.history:
         return question, []
+    # A named attraction is normally self-contained unless the question also
+    # refers to earlier context (e.g. 'compare it with Sigiriya').
+    if find_places(question) and not re.search(
+        r"\b(it|there|they|them|that|this|those|these|previous|other|else|nearby|same)\b",
+        question, re.IGNORECASE,
+    ):
+        return question, []
     try:
         standalone = (rewrite(question, request.history) or "").strip()
     except Exception as exc:  # noqa: BLE001 - a failed rewrite must not stop the answer
@@ -248,6 +256,7 @@ def ask(
     rewrite: Annotated[RewriteFn, Depends(get_rewriter)],
 ) -> AskResponse:
     started = time.perf_counter()
+    province = province_name(request.province)
 
     # 1. Guide Aiya asked "where are you starting from?": this message is the answer.
     destination = pending_destination(request.history)
@@ -286,12 +295,30 @@ def ask(
             log.info("ask route stops=%d method=%s", len(stops), response.route.method)
             return response
 
-    province = province_name(request.province)
-    hits = _run_search(search, question, settings.search_top_k, province)
+    # The sidebar guides discovery; an explicitly named attraction takes
+    # precedence when it conflicts with that default. Routing already works
+    # across provinces. Keep explicit province wording in the question intact.
+    targets = find_places(question)
+    target_provinces = {s.province for s in targets if s.province}
+    conflict = bool(province and target_provinces - {province})
+    if conflict:
+        effective = next(iter(target_provinces)) if len(target_provinces) == 1 else None
+        log.info("region_override selected=%s effective=%s targets=%s", province, effective,
+                 [s.place_id for s in targets])
+    else:
+        effective = province
+    hits = _run_search(search, question, settings.search_top_k, effective)
+    if conflict:
+        # Avoid incidental mentions from unrelated attractions in a conflicting
+        # scope. If evidence is missing, refuse rather than invent an answer.
+        target_ids = {s.place_id for s in targets}
+        hits = [hit for hit in hits if hit.get("place_id") in target_ids]
+    log.info("retrieval selected=%s effective=%s hits=%s", province, effective,
+             [(h.get("chunk_id"), h.get("score")) for h in hits])
     try:
         response = answer(question, hits, request.history)
     except Exception as exc:  # noqa: BLE001 - e.g. no GROQ_API_KEY, no internet, Groq error
-        log.warning("Groq answer failed, using the extractive backup: %s", exc)
+        log.warning("answer_fallback exception_type=%s", type(exc).__name__, exc_info=True)
         response = extractive_answer(question, hits, request.history)
         tool_calls.append(ToolCall(name="extractive_backup", arguments={},
                                    result_summary="Groq was unavailable, so the answer "

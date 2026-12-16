@@ -9,7 +9,7 @@ import json
 from html import escape
 from urllib.parse import urlparse
 
-from ui.photos import thumb
+from ui.photos import photo_safe_source, thumb
 
 
 def place_id_from_chunk(chunk_id: str) -> str:
@@ -66,7 +66,7 @@ def sources_html(sources: list[dict], tool_calls: list[dict] | None = None) -> s
         items = []
         for src in sources:
             url = str(src.get("source_url", ""))
-            photo = thumb(str(src.get("chunk_id", "")))
+            photo = thumb(str(src.get("chunk_id", ""))) if photo_safe_source(src) else None
             pic = (f'<span class="it-thumb" style="background-image:url(\'{escape(photo["url"], quote=True)}\')" '
                    f'title="Photo: {escape(photo["author"], quote=True)}, '
                    f'{escape(photo["licence"], quote=True)}, Wikimedia Commons"></span>'

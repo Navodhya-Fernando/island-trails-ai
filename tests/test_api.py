@@ -249,3 +249,28 @@ def test_unknown_starting_point_asks_again(monkeypatch):
     body = client.post("/ask", json={"question": "Atlantis", "history": history}).json()
     assert body["route"] is None and "couldn't find" in body["answer"]
     assert "Where are you starting from?" in body["answer"]
+
+
+def test_named_attraction_overrides_conflicting_sidebar(monkeypatch):
+    _offline_routes(monkeypatch)
+    hit = dict(HIT, place_id="CEN-05", chunk_id="CEN-05-wikipedia-001")
+    unrelated = dict(HIT, place_id="NCP-02", chunk_id="NCP-02-official-098")
+    seen = []
+
+    def search(query, k, province):
+        seen.append(province)
+        return [unrelated, hit]
+
+    monkeypatch.setattr(answer_module, "_generate_with_groq",
+                        lambda *args: "Sigiriya is a rock fortress [1].")
+    body = _client(search).post("/ask", json={
+        "question": "What is special about Sigiriya?", "province": "NCP",
+    }).json()
+    assert seen == ["Central"]
+    assert not body["refused"]
+    assert body["sources"][0]["chunk_id"] == "CEN-05-wikipedia-001"
+
+
+def test_general_discovery_keeps_sidebar():
+    _client().post("/ask", json={"question": "What can I visit?", "province": "NCP"})
+    assert calls[-1]["province"] == "North Central"

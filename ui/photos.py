@@ -87,10 +87,16 @@ def _new_ids(place_ids: list[str], history: list[dict] | None) -> list[str]:
             if pid in photos and _md_url(photos[pid]["url"]) not in shown]
 
 
+def photo_safe_source(source: dict) -> bool:
+    """Do not attach an attraction photo to a known multi-attraction directory."""
+    url = str(source.get("source_url", "")).lower()
+    return "/buddhist-places/attractions" not in url
+
+
 def answer_photo(sources: list[dict], history: list[dict] | None = None) -> str:
     """The photo of the place the answer leans on most (its first source),
     only the first time that place comes up in the chat."""
-    if not sources:
+    if not sources or not photo_safe_source(sources[0]):
         return ""
     return photo_block(_new_ids([place_id_of(str(sources[0].get("chunk_id", "")))], history))
 

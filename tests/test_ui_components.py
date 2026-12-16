@@ -119,3 +119,15 @@ def test_photo_shown_only_the_first_time(monkeypatch):
     route = {"stops": [{"place_id": "START"}, {"place_id": "CEN-05"}]}
     assert ph.route_photos(route, history) == ""
     assert ph.route_photos(route, []).startswith("![Sigiriya]")
+
+
+def test_shared_directory_does_not_show_misattributed_photo(monkeypatch):
+    from ui import photos
+
+    monkeypatch.setattr(photos, "load_photos", lambda: {"NCP-02": {
+        "name": "Ruwanwelisaya", "url": "https://example.com/stupa.jpg",
+        "page": "", "author": "A", "licence": "CC0"}})
+    source = {"n": 1, "chunk_id": "NCP-02-official-098", "title": "Buddhist Places",
+              "section": "Yapahuwa", "source_url": "https://www.srilanka.travel/buddhist-places/attractions"}
+    assert photos.answer_photo([source]) == ""
+    assert "it-thumb" not in c.sources_html([source])
