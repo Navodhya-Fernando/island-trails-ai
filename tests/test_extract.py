@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from ingest.extract import sections_from_html
+from ingest.extract import filter_richmond_castle_sections, sections_from_html
 
 FIX = Path(__file__).parent / "fixtures"
 
@@ -46,3 +46,25 @@ def test_javascript_shell_is_detected():
     shell = b"<html><head><script>var app = 1;</script></head><body><div id='root'></div>Loading</body></html>"
     assert visible_chars(shell) < MIN_VISIBLE_CHARS
     assert visible_chars((FIX / "official_page.html").read_bytes()) >= MIN_VISIBLE_CHARS
+
+def test_richmond_castle_content_relevance():
+    sections = sections_from_html(
+        """
+        <html>
+        <body>
+            <h1>Kalutara</h1>
+            <h2>See</h2>
+            <p>Kalutara Vihara is a famous Buddhist temple in Kalutara.</p>
+            <p>Richmond Castle is a two-storey mansion, built in 1896, at Palatota.</p>
+            <p>Calido Beach is a popular beach among tourists.</p>
+        </body>
+        </html>
+        """
+    )
+
+    filtered = filter_richmond_castle_sections(sections)
+    text = " ".join(section["text"] for section in filtered)
+
+    assert "Richmond Castle" in text
+    assert "Kalutara Vihara" not in text
+    assert "Calido Beach" not in text

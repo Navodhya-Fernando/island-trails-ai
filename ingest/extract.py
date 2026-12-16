@@ -106,6 +106,29 @@ def _page_title(html: str, fallback: str) -> str:
         return " ".join(soup.title.string.split())[:200]
     return fallback
 
+def filter_richmond_castle_sections(sections: list[dict]) -> list[dict]:
+    """Keep only paragraphs relevant to Richmond Castle."""
+    filtered = []
+
+    for section in sections:
+        paragraphs = [
+            p.strip()
+            for p in section["text"].split("\n")
+            if p.strip()
+        ]
+
+        relevant = [
+            p for p in paragraphs
+            if "richmond castle" in p.casefold()
+        ]
+
+        if relevant:
+            filtered.append({
+                **section,
+                "text": "\n".join(relevant)
+            })
+
+    return filtered
 
 def extract(fetch_result: dict) -> dict | None:
     """Build one document from one manifest entry. Returns None if nothing useful was found."""
@@ -125,6 +148,13 @@ def extract(fetch_result: dict) -> dict | None:
         data = json.loads(path.read_text(encoding="utf-8"))["parse"]
         title = BeautifulSoup(data.get("displaytitle", data.get("title", "")), "html.parser").get_text()
         sections = sections_from_html(data["text"])
+
+        if (
+            fetch_result["place_id"] == "WST-05"
+            and fetch_result["source_type"] == "wikivoyage"
+        ):
+            sections = filter_richmond_castle_sections(sections)
+
         doc.update(title=title, format="html", sections=sections)
     elif fmt == "html":
         html = path.read_text(encoding="utf-8", errors="ignore")
