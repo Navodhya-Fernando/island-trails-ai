@@ -48,20 +48,20 @@ def build_indexes(dataset_path: Path) -> None:
 
     print("BM25 index saved.")
 
-    print("\nBuilding dense index...")
+    print("\nBuilding dense index (embeddings into ChromaDB)...")
 
     dense = DenseSearch()
     dense.build(chunks)
     dense.save()
 
-    print("Dense index saved.")
+    print(f"Dense index saved: {dense.collection.count()} vectors in ChromaDB.")
 
     elapsed = perf_counter() - start
 
     print("\nIndex build completed successfully.")
     print(f"Total chunks: {len(chunks)}")
     print(f"BM25 index: {BM25_INDEX_PATH}")
-    print(f"FAISS index: {INDEX_PATH}")
+    print(f"Vector database (ChromaDB): {INDEX_PATH}")
     print(f"Dense metadata: {METADATA_PATH}")
     print(f"Build time: {elapsed:.2f} seconds")
 

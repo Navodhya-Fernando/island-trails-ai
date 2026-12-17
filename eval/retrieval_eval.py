@@ -32,12 +32,16 @@ def load_questions():
 def evaluate_question(question):
     """Evaluate one question using the existing search function."""
 
+    # Tool tasks test the tools (eval/tool_eval.py), not document retrieval.
+    if question.get("type") == "tool_task":
+        return None, None
+
     query = question["question"]
 
     results = search(
         query,
         k=TOP_K,
-        province=question["province"]
+        province=question["province"].strip() or None,
     )
 
     # Expected relevant place IDs
@@ -164,8 +168,10 @@ def run_evaluation():
     # Print summary
     print("\n========== EVALUATION SUMMARY ==========")
     print(f"Total questions: {len(questions)}")
-    print(f"Answerable questions: {len(recall_values)}")
-    print(f"Unanswerable questions: {len(questions) - len(recall_values)}")
+    types = [q.get("type", "") for q in questions]
+    print(f"Scored for retrieval: {len(recall_values)}")
+    print(f"Not scored: {types.count('unanswerable')} cannot-answer, "
+          f"{types.count('tool_task')} tool tasks (see eval/tool_eval.py)")
     print(f"Recall@5: {average_recall:.4f}")
     print(f"MRR: {average_mrr:.4f}")
     print(f"\nResults saved to: {output_file}")

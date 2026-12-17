@@ -32,6 +32,10 @@ def load_questions():
 def calculate_metrics(results, question):
     """Calculate Recall@5 and MRR for one question."""
 
+    # Tool tasks test the tools (eval/tool_eval.py), not document retrieval.
+    if question.get("type") == "tool_task":
+        return None, None
+
     expected_ids = {
         item.strip()
         for item in question["expected_place_ids"].split("|")
