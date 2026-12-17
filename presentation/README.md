@@ -19,7 +19,7 @@ Open http://127.0.0.1:8090 and press **F** for fullscreen.
 | → / PageDown / Space, ← / PageUp | next / previous slide (set with `?next=...&prev=...`) |
 | F | fullscreen |
 | D | focus mode: the app fills the slide, for reading answers and maps |
-| Q | the demo questions card (click a question to copy it) |
+| Q | the demo questions card: one question per type (factual, follow-up, multi-hop, unanswerable, region filter, directions); click to copy. `?card=1` opens it on load |
 | R | reload the app |
 | Esc | leave focus mode |
 
