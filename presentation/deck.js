@@ -12,12 +12,17 @@
     h.textContent = text; h.classList.add("show");
     clearTimeout(t); t = setTimeout(() => h.classList.remove("show"), 2200);
   }
-  function go(target, edge) { if (target) location.href = target; else hint(edge); }
+  function go(direction) {
+    const target = direction === "next" ? next : prev;
+    const edge = direction === "next" ? "This is the last slide" : "This is the first slide";
+    if (window.deckStep && window.deckStep(direction)) return;   // a slide with steps uses the key first
+    if (target) location.href = target; else hint(edge);
+  }
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
-    if (k === "ArrowRight" || k === "PageDown" || k === " ") { e.preventDefault(); go(next, "This is the last slide"); }
-    else if (k === "ArrowLeft" || k === "PageUp") { e.preventDefault(); go(prev, "This is the first slide"); }
+    if (k === "ArrowRight" || k === "PageDown" || k === " ") { e.preventDefault(); go("next"); }
+    else if (k === "ArrowLeft" || k === "PageUp") { e.preventDefault(); go("prev"); }
     else if (k === "f" || k === "F") {
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen?.().catch(() => {});
@@ -28,8 +33,8 @@
     foot.insertAdjacentHTML("afterbegin",
       '<button type="button" class="pg" aria-label="Previous slide">‹</button><button type="button" class="pg" aria-label="Next slide">›</button>');
     const [b1, b2] = foot.querySelectorAll(".pg");
-    b1.onclick = () => go(prev, "This is the first slide");
-    b2.onclick = () => go(next, "This is the last slide");
+    b1.onclick = () => go("prev");
+    b2.onclick = () => go("next");
   }
   slide.focus();
 })();

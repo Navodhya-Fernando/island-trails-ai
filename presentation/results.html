@@ -32,6 +32,9 @@
   .next h3 { margin-bottom: .8cqh; font-size: 1.3cqw; }
   .next p { margin: 0; font: 400 .92cqw/1.4 var(--ui); }
 
+  .source { position: absolute; left: 4cqw; top: 66cqh; width: 40cqw; margin: 0;
+    font: 500 .85cqw/1.4 var(--ui); color: var(--deep); }
+  .source code { font: 600 .85cqw var(--ui); }
   .guide { right: 3cqw; width: 22cqw; height: 92cqh; }
   .guide img { height: 62cqh; }
   .bubble { max-width: 19cqw; }
@@ -41,26 +44,26 @@
 <main class="slide" tabindex="-1" aria-label="How we test it">
   <header class="head">
     <p class="kicker">HOW WE TEST IT</p>
-    <h2>36 questions across all five types</h2>
+    <h2><span id="total">36</span> questions across all five types</h2>
   </header>
 
   <section class="set glass" aria-label="Test set">
     <h3>The test set (R7 asks for 30)</h3>
-    <div class="row"><span>Normal</span><div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>16</em></div>
-    <div class="row"><span>Multi-hop</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
-    <div class="row"><span>Follow-up</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
-    <div class="row"><span>Cannot answer</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
-    <div class="row tool"><span>Tool task</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
+    <div class="row" data-type="normal"><span>Normal</span><div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>16</em></div>
+    <div class="row" data-type="multi_hop"><span>Multi-hop</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
+    <div class="row" data-type="follow_up"><span>Follow-up</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
+    <div class="row" data-type="unanswerable"><span>Cannot answer</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
+    <div class="row tool" data-type="tool_task"><span>Tool task</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
     <small>Each question lists the places that should come back. Tool tasks are checked against the
       live API: right tool called, every stop on the route.</small>
   </section>
 
   <section class="score glass" aria-label="Results on 17 Dec">
-    <h3>Results, 17 Dec</h3>
+    <h3>Results, <span id="date">17 Dec</span></h3>
     <dl>
-      <div><dt>1.00</dt><dd>Recall@5: the right place was in the top 5 for all 26 searchable questions</dd></div>
-      <div><dt>0.93</dt><dd>MRR: it was usually the first result (all but 3 questions)</dd></div>
-      <div><dt>5 / 5</dt><dd>Tool tasks passed, median 1.2 s per answer</dd></div>
+      <div><dt id="recall">1.00</dt><dd id="recall-note">Recall@5: the right place was in the top 5 for all 26 searchable questions</dd></div>
+      <div><dt id="mrr">0.93</dt><dd id="mrr-note">MRR: it was usually the first result (all but 3 questions)</dd></div>
+      <div><dt id="tools">5 / 5</dt><dd id="tools-note">Tool tasks passed, median 1.2 s per answer</dd></div>
     </dl>
   </section>
 
@@ -74,8 +77,50 @@
     <img src="live-demo/assets/pointing.webp" alt="">
   </figure>
 
+  <p class="source" id="source">Saved figures from 17 Dec. Start the deck with <code>python presentation/serve.py</code> to show the latest run.</p>
   <p class="foot"><b>5</b> / 5 · <span>← back · F fullscreen</span></p>
 </main>
 <script src="deck.js"></script>
+<script>
+// Live figures: presentation/serve.py reads the newest files in eval/results/.
+// With a plain http.server there is no /api/results, so the saved figures above stay.
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  let r;
+  try { const res = await fetch("/api/results", { cache: "no-store" }); if (!res.ok) return; r = await res.json(); }
+  catch (e) { return; }
+  const day = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  if (r.total) $("total").textContent = r.total;
+  for (const [type, n] of Object.entries(r.types || {})) {
+    const row = document.querySelector(`.row[data-type="${type}"]`);
+    if (!row) continue;
+    row.querySelector(".dots").innerHTML = "<i></i>".repeat(n);
+    row.querySelector("em").textContent = n;
+  }
+  const q = r.retrieval;
+  if (q) {
+    $("recall").textContent = q.recall.toFixed(2);
+    const missed = Math.round((1 - q.recall) * q.scored);
+    $("recall-note").textContent = missed
+      ? `Recall@5: the right place was in the top 5 for ${q.scored - missed} of ${q.scored} searchable questions`
+      : `Recall@5: the right place was in the top 5 for all ${q.scored} searchable questions`;
+    $("mrr").textContent = q.mrr.toFixed(2);
+    const n = q.not_first.length;
+    $("mrr-note").textContent = n
+      ? `MRR: it was usually the first result (all but ${n} question${n > 1 ? "s" : ""}: ${q.not_first.join(", ")})`
+      : "MRR: it was the first result every time";
+    $("date").textContent = day(q.date);
+  }
+  const t = r.tools;
+  if (t) {
+    $("tools").textContent = `${t.passed} / ${t.total}`;
+    $("tools-note").textContent = `Tool tasks passed, median ${(t.median_ms / 1000).toFixed(1)} s per answer`;
+  }
+  const dates = [q && q.date, t && t.date].filter(Boolean);
+  $("source").textContent = dates.length
+    ? `Live from eval/results/, newest run: ${[...new Set(dates)].map(day).join(" and ")}.`
+    : "No result files yet in eval/results/: showing the saved figures.";
+})();
+</script>
 </body>
 </html>

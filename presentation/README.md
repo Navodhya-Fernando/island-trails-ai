@@ -16,10 +16,19 @@ so the deck only works locally, which keeps our API and the developer console of
 uvicorn app.main:app --reload --port 8010
 python -m ui.app
 # 2. the deck (a third terminal)
-python -m http.server 8090 --bind 127.0.0.1 --directory presentation
+python presentation/serve.py
 ```
 
-Open http://127.0.0.1:8090 and press **F** for fullscreen. → / Space / PageDown moves forward,
+Open http://127.0.0.1:8090 and press **F** for fullscreen.
+
+`serve.py` serves only `presentation/` on 127.0.0.1, plus `/api/results`: the results slide reads
+`eval/questions.csv` and the newest `eval/results/retrieval_<date>.csv` and `tool_eval_<date>.csv`
+from it, so it always shows the latest run. Nothing else in the repo (such as `.env`) is served.
+With plain `python -m http.server ... --directory presentation` the deck still works, and the
+results slide shows the saved figures from 17 Dec.
+
+On the system architecture slide, → walks one question through the system in 9 steps (each part
+lights up and a dot follows the request); after the last step → goes on to the demo. → / Space / PageDown moves forward,
 ← / PageUp goes back, or click the ‹ › buttons at the bottom left. `deck.css` and `deck.js` hold the shared look and keys.
 
 ## The live demonstration slide

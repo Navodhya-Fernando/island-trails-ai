@@ -22,6 +22,15 @@
   .dark { fill: var(--deep); }
   .dark + text, .light { fill: #fff !important; }
   .ar { stroke: var(--deep); stroke-width: 2.2; fill: none; marker-end: url(#tip); }
+  .map .n { transition: opacity .35s; }
+  .map.walk .n { opacity: .22; }
+  .map.walk .n.lit { opacity: 1; }
+  .map .n.lit rect.box, .map .n.lit rect.chip, .map .n.lit rect.dark { stroke: var(--gold); stroke-width: 3.5; }
+  #dot { fill: var(--gold); stroke: #fff; stroke-width: 3; opacity: 0; filter: drop-shadow(0 0 6px rgba(242, 179, 61, .9)); }
+  .map.walk #dot { opacity: 1; }
+  .step { position: absolute; left: 54cqw; right: 4cqw; top: 6.5cqh; padding: 1.6cqh 1.4cqw; margin: 0;
+    font: 500 1.15cqw/1.4 var(--ui); color: var(--ink); }
+  .step b { display: block; margin-bottom: .5cqh; font: 700 1.35cqw/1.1 var(--display); color: var(--teal); }
   .ar.ext { stroke: var(--teal); stroke-dasharray: 6 5; }
 </style>
 </head>
@@ -32,7 +41,9 @@
     <h2>What runs where, right now</h2>
   </header>
 
-  <svg class="map" viewBox="0 0 1500 650" role="img"
+  <p class="step glass" id="step" aria-live="polite"></p>
+
+  <svg class="map" id="map" viewBox="0 0 1500 650" role="img"
        aria-label="Offline build feeds indexes on disk; the browser talks to the Gradio UI, which calls the FastAPI service; FastAPI uses the indexes and free online services; monitoring runs locally.">
     <defs>
       <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -42,7 +53,7 @@
     <!-- built once, offline -->
     <rect class="panel" x="0" y="0" width="300" height="510" rx="18"/>
     <text class="h" x="20" y="36">Built once, offline</text>
-    <rect class="box" x="20" y="58" width="260" height="80" rx="12"/>
+    <g id="offline" class="n"><rect class="box" x="20" y="58" width="260" height="80" rx="12"/>
     <text class="t" x="36" y="86">Sources</text><text class="s" x="36" y="110">71 places: Wikipedia, Wikivoyage,</text><text class="s" x="36" y="134">SLTDA reports</text>
     <rect class="box" x="20" y="166" width="260" height="80" rx="12"/>
     <text class="t" x="36" y="198">ingest/</text><text class="s" x="36" y="224">fetch, clean, chunk, tag</text>
@@ -50,59 +61,59 @@
     <text class="t" x="36" y="306">chunks.jsonl</text><text class="s" x="36" y="332">1,649 chunks with metadata</text>
     <rect class="box" x="20" y="382" width="260" height="80" rx="12"/>
     <text class="t" x="36" y="414">build_index</text><text class="s" x="36" y="440">BM25 + embeddings</text>
-    <path class="ar" d="M150 138 V164"/><path class="ar" d="M150 246 V272"/><path class="ar" d="M150 354 V380"/>
-    <path class="ar" d="M280 437 H348"/>
+    <path class="ar" d="M150 138 V164"/><path class="ar" d="M150 246 V272"/><path class="ar" d="M150 354 V380"/></g>
+    <path class="ar n" id="a-build" d="M280 437 H348"/>
 
     <!-- on our laptop -->
     <rect class="panel" x="330" y="0" width="800" height="510" rx="18"/>
     <text class="h" x="350" y="36">Runs on our laptop (localhost)</text>
-    <rect class="box" x="350" y="58" width="170" height="80" rx="12"/>
-    <text class="t" x="366" y="90">Browser</text><text class="s" x="366" y="116">the presenter</text>
-    <rect class="box" x="560" y="58" width="550" height="80" rx="12"/>
+    <g id="browser" class="n"><rect class="box" x="350" y="58" width="170" height="80" rx="12"/>
+    <text class="t" x="366" y="90">Browser</text><text class="s" x="366" y="116">the presenter</text></g>
+    <g id="gradio" class="n"><rect class="box" x="560" y="58" width="550" height="80" rx="12"/>
     <text class="t" x="576" y="90">Gradio UI <tspan class="port">:7860</tspan></text>
-    <text class="s" x="576" y="116">chat, region picker, sources with photos, live Leaflet map</text>
-    <path class="ar" d="M520 98 H558"/>
-    <path class="ar" d="M835 138 V172"/>
+    <text class="s" x="576" y="116">chat, region picker, sources with photos, live Leaflet map</text></g>
+    <path class="ar n" id="a-bg" d="M520 98 H558"/>
+    <path class="ar n" id="a-gf" d="M835 138 V172"/>
 
-    <rect class="box" x="350" y="174" width="760" height="226" rx="14"/>
+    <g id="fastapi" class="n"><rect class="box" x="350" y="174" width="760" height="226" rx="14"/>
     <text class="t" x="366" y="204">FastAPI <tspan class="port">:8010</tspan></text>
-    <text class="s" x="520" y="204">/ask · /route · /search · /health</text>
-    <rect class="chip" x="366" y="222" width="170" height="82" rx="10"/>
-    <text class="t" x="380" y="252">Rewrite</text><text class="s" x="380" y="276">follow-up into a</text><text class="s" x="380" y="294">full question</text>
-    <rect class="chip" x="552" y="222" width="170" height="82" rx="10"/>
-    <text class="t" x="566" y="252">Hybrid search</text><text class="s" x="566" y="276">BM25 + ChromaDB,</text><text class="s" x="566" y="294">province filter</text>
-    <rect class="chip" x="738" y="222" width="170" height="82" rx="10"/>
-    <text class="t" x="752" y="252">Rerank</text><text class="s" x="752" y="276">cross-encoder,</text><text class="s" x="752" y="294">keeps the top 5</text>
-    <rect class="chip" x="924" y="222" width="170" height="82" rx="10"/>
-    <text class="t" x="938" y="252">Answer</text><text class="s" x="938" y="276">[n] on every line,</text><text class="s" x="938" y="294">else refuse</text>
-    <path class="ar" d="M536 263 H550"/><path class="ar" d="M722 263 H736"/><path class="ar" d="M908 263 H922"/>
-    <text class="s" x="380" y="350">Both searches read the</text><text class="s" x="380" y="370">indexes built offline</text>
-    <rect class="chip" x="738" y="320" width="356" height="64" rx="10"/>
+    <text class="s" x="520" y="204">/ask · /route · /search · /health</text></g>
+    <g id="rewrite" class="n"><rect class="chip" x="366" y="222" width="170" height="82" rx="10"/>
+    <text class="t" x="380" y="252">Rewrite</text><text class="s" x="380" y="276">follow-up into a</text><text class="s" x="380" y="294">full question</text></g>
+    <g id="search" class="n"><rect class="chip" x="552" y="222" width="170" height="82" rx="10"/>
+    <text class="t" x="566" y="252">Hybrid search</text><text class="s" x="566" y="276">BM25 + ChromaDB,</text><text class="s" x="566" y="294">province filter</text></g>
+    <g id="rerank" class="n"><rect class="chip" x="738" y="222" width="170" height="82" rx="10"/>
+    <text class="t" x="752" y="252">Rerank</text><text class="s" x="752" y="276">cross-encoder,</text><text class="s" x="752" y="294">keeps the top 5</text></g>
+    <g id="answer" class="n"><rect class="chip" x="924" y="222" width="170" height="82" rx="10"/>
+    <text class="t" x="938" y="252">Answer</text><text class="s" x="938" y="276">[n] on every line,</text><text class="s" x="938" y="294">else refuse</text></g>
+    <path class="ar n" id="a-rs" d="M536 263 H550"/><path class="ar n" id="a-sr" d="M722 263 H736"/><path class="ar n" id="a-ra" d="M908 263 H922"/>
+    <g id="note" class="n"><text class="s" x="380" y="350">Both searches read the</text><text class="s" x="380" y="370">indexes built offline</text></g>
+    <g id="route" class="n"><rect class="chip" x="738" y="320" width="356" height="64" rx="10"/>
     <text class="t" x="752" y="346">Route tool</text>
-    <text class="s" x="752" y="370">asks where you start, then plans the drive</text>
+    <text class="s" x="752" y="370">asks where you start, then plans the drive</text></g>
 
-    <rect class="dark" x="350" y="420" width="760" height="70" rx="12"/>
+    <g id="disk" class="n"><rect class="dark" x="350" y="420" width="760" height="70" rx="12"/>
     <text class="t light" x="366" y="450">On disk</text>
-    <text class="s light" x="366" y="474">BM25 index · ChromaDB (data/index/chroma) · MiniLM and cross-encoder models</text>
-    <path class="ar" d="M637 304 V418"/>
+    <text class="s light" x="366" y="474">BM25 index · ChromaDB (data/index/chroma) · MiniLM and cross-encoder models</text></g>
+    <path class="ar n" id="a-disk" d="M637 304 V418"/>
 
     <!-- free online services -->
     <rect class="panel" x="1160" y="0" width="340" height="510" rx="18"/>
     <text class="h" x="1180" y="36">Free online services</text>
-    <rect class="box" x="1180" y="58" width="300" height="80" rx="12"/>
-    <text class="t" x="1196" y="90">Groq API</text><text class="s" x="1196" y="116">gpt-oss-20b: rewrite and answer</text>
-    <rect class="box" x="1180" y="166" width="300" height="80" rx="12"/>
-    <text class="t" x="1196" y="198">Nominatim (OpenStreetMap)</text><text class="s" x="1196" y="224">finds where you are staying</text>
-    <rect class="box" x="1180" y="274" width="300" height="80" rx="12"/>
-    <text class="t" x="1196" y="306">OSRM</text><text class="s" x="1196" y="332">driving routes (offline estimate if down)</text>
-    <rect class="box" x="1180" y="382" width="300" height="80" rx="12"/>
-    <text class="t" x="1196" y="414">Wikimedia Commons</text><text class="s" x="1196" y="440">place photos, with credits</text>
-    <path class="ar ext" d="M1094 240 C1140 240 1140 98 1178 98"/>
-    <path class="ar ext" d="M1094 345 C1140 345 1140 206 1178 206"/>
-    <path class="ar ext" d="M1094 360 C1145 360 1150 314 1178 314"/>
+    <g id="groq" class="n"><rect class="box" x="1180" y="58" width="300" height="80" rx="12"/>
+    <text class="t" x="1196" y="90">Groq API</text><text class="s" x="1196" y="116">gpt-oss-20b: rewrite and answer</text></g>
+    <g id="nominatim" class="n"><rect class="box" x="1180" y="166" width="300" height="80" rx="12"/>
+    <text class="t" x="1196" y="198">Nominatim (OpenStreetMap)</text><text class="s" x="1196" y="224">finds where you are staying</text></g>
+    <g id="osrm" class="n"><rect class="box" x="1180" y="274" width="300" height="80" rx="12"/>
+    <text class="t" x="1196" y="306">OSRM</text><text class="s" x="1196" y="332">driving routes (offline estimate if down)</text></g>
+    <g id="commons" class="n"><rect class="box" x="1180" y="382" width="300" height="80" rx="12"/>
+    <text class="t" x="1196" y="414">Wikimedia Commons</text><text class="s" x="1196" y="440">place photos, with credits</text></g>
+    <path class="ar ext n" id="a-groq" d="M1094 240 C1140 240 1140 98 1178 98"/>
+    <path class="ar ext n" id="a-nom" d="M1094 345 C1140 345 1140 206 1178 206"/>
+    <path class="ar ext n" id="a-osrm" d="M1094 360 C1145 360 1150 314 1178 314"/>
 
     <!-- monitoring -->
-    <rect class="panel" x="0" y="540" width="1500" height="100" rx="18"/>
+    <g id="monitor" class="n"><rect class="panel" x="0" y="540" width="1500" height="100" rx="18"/>
     <text class="h" x="20" y="590">Monitoring</text><text class="s" x="20" y="612">FastAPI reports every request</text>
     <rect class="chip" x="250" y="566" width="170" height="48" rx="10"/><text class="t" x="266" y="597">Metrics <tspan class="port">:9464</tspan></text>
     <rect class="chip" x="446" y="566" width="140" height="48" rx="10"/><text class="t" x="462" y="597">Prometheus</text>
@@ -111,11 +122,77 @@
     <rect class="chip" x="1014" y="566" width="466" height="48" rx="10"/>
     <text class="t" x="1030" y="597">Developer console <tspan class="port">:3001</tspan></text>
     <text class="s" x="1268" y="597">requests, benchmarks</text>
-    <path class="ar" d="M420 590 H444"/><path class="ar" d="M586 590 H610"/><path class="ar" d="M758 590 H734"/>
+    <path class="ar" d="M420 590 H444"/><path class="ar" d="M586 590 H610"/><path class="ar" d="M758 590 H734"/></g>
+    <!-- paths the travelling dot follows (not drawn) -->
+    <path id="m-rw-groq" d="M536 240 C760 160 1000 120 1178 98" fill="none"/>
+    <path id="m-back" d="M835 172 V140" fill="none"/>
+    <path id="m-commons" d="M1110 120 C1140 140 1150 400 1178 420" fill="none"/>
+    <path id="m-monitor" d="M730 400 V560" fill="none"/>
+    <circle id="dot" r="9" cx="-20" cy="-20"/>
   </svg>
 
   <p class="foot"><b>3</b> / 5 · <span>← → slides · F fullscreen</span></p>
 </main>
+<script>
+// Walk-through: → follows one question through the system, one step per key press.
+// Step 0 is the whole picture; after the last step → goes to the next slide.
+const STEPS = [
+  { t: "The whole system", c: "Press → to follow one question through it." },
+  { t: "1 · Ask", lit: ["browser", "gradio", "a-bg"], path: ["a-bg"],
+    c: "You type a question in the Gradio app on port 7860 and pick a region." },
+  { t: "2 · To the API", lit: ["gradio", "fastapi", "a-gf"], path: ["a-gf"],
+    c: "Gradio sends it to our FastAPI service: POST /ask on port 8010, with the region." },
+  { t: "3 · Rewrite", lit: ["fastapi", "rewrite", "groq"], path: ["m-rw-groq"],
+    c: "If it is a follow-up like “who built it?”, Groq rewrites it into a full question first." },
+  { t: "4 · Search", lit: ["fastapi", "search", "disk", "a-rs", "a-disk"], path: ["a-rs", "a-disk"],
+    c: "BM25 and ChromaDB each return their top 20 chunks from the indexes on disk. The province filter runs inside ChromaDB." },
+  { t: "5 · Rerank", lit: ["fastapi", "rerank", "a-sr"], path: ["a-sr"],
+    c: "The two lists are merged by rank, then a cross-encoder reads each chunk against the question and keeps the best 5." },
+  { t: "6 · Answer", lit: ["fastapi", "answer", "groq", "a-ra", "a-groq"], path: ["a-ra", "a-groq"],
+    c: "gpt-oss-20b on Groq answers from those 5 chunks only. A line without a [n] citation is dropped; with no citations, it refuses." },
+  { t: "7 · Route tool", lit: ["fastapi", "route", "nominatim", "osrm", "a-nom", "a-osrm"], path: ["a-nom", "a-osrm"],
+    c: "“How do I get to Sigiriya?” asks where you are staying, finds it on OpenStreetMap, then plans the drive with OSRM." },
+  { t: "8 · Back to you", lit: ["gradio", "fastapi", "commons", "browser"], path: ["m-back", "m-commons"],
+    c: "The answer, sources and route go back to Gradio, which adds photos from Wikimedia Commons and draws the map." },
+  { t: "9 · Watched", lit: ["fastapi", "monitor"], path: ["m-monitor"],
+    c: "Every request is timed and counted locally: Prometheus and Grafana for metrics, Loki for logs, our console for benchmarks." },
+];
+(function () {
+  const map = document.getElementById("map"), dot = document.getElementById("dot"), box = document.getElementById("step");
+  const nodes = map.querySelectorAll(".n");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let i = 0, run = 0;
+  function travel(ids, token) {
+    const paths = ids.map((id) => document.getElementById(id));
+    let k = 0;
+    (function next() {
+      if (token !== run || k >= paths.length) return;
+      const p = paths[k++], len = p.getTotalLength(), t0 = performance.now(), dur = reduce ? 1 : 900;
+      (function frame(now) {
+        if (token !== run) return;
+        const f = Math.min(1, (now - t0) / dur), pt = p.getPointAtLength(len * (1 - Math.pow(1 - f, 3)));
+        dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y);
+        if (f < 1) requestAnimationFrame(frame); else setTimeout(next, 150);
+      })(t0);
+    })();
+  }
+  function show() {
+    const s = STEPS[i]; run++;
+    map.classList.toggle("walk", i > 0);
+    nodes.forEach((n) => n.classList.toggle("lit", (s.lit || []).includes(n.id)));
+    box.innerHTML = "";
+    const b = document.createElement("b"); b.textContent = s.t; box.append(b, s.c);
+    if (s.path) travel(s.path, run);
+  }
+  // deck.js asks this first; returning true means the key was used here
+  window.deckStep = (direction) => {
+    if (direction === "next" && i < STEPS.length - 1) { i++; show(); return true; }
+    if (direction === "prev" && i > 0) { i--; show(); return true; }
+    return false;
+  };
+  show();
+})();
+</script>
 <script src="deck.js"></script>
 </body>
 </html>
