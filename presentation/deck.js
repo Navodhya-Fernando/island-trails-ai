@@ -23,5 +23,13 @@
       else document.documentElement.requestFullscreen?.().catch(() => {});
     }
   });
+  const foot = slide.querySelector(".foot");
+  if (foot) {
+    foot.insertAdjacentHTML("afterbegin",
+      '<button type="button" class="pg" aria-label="Previous slide">‹</button><button type="button" class="pg" aria-label="Next slide">›</button>');
+    const [b1, b2] = foot.querySelectorAll(".pg");
+    b1.onclick = () => go(prev, "This is the first slide");
+    b2.onclick = () => go(next, "This is the last slide");
+  }
   slide.focus();
 })();

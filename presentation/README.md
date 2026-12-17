@@ -1,14 +1,15 @@
 # Presentation
 
-The Checkpoint 1 deck: four slides in the Guide අයියා style. Slide 3 embeds the running chatbot,
+The Checkpoint 1 deck: five slides in the Guide අයියා style. Slide 4 embeds the running chatbot,
 so the deck only works locally, which keeps our API and the developer console off the internet.
 
 | Slide | File |
 |---|---|
 | 1. Title and team | `index.html` |
 | 2. How it works: the pipeline, the route tool, why we built it this way | `architecture.html` |
-| 3. Live demonstration: the app inside the slide, with the demo questions card | `live-demo/index.html` |
-| 4. How we test it: the 36-question set and the 17 Dec results | `results.html` |
+| 3. System architecture: what runs where (offline build, localhost, online services, monitoring) | `system.html` |
+| 4. Live demonstration: the app inside the slide, with the demo questions card | `live-demo/index.html` |
+| 5. How we test it: the 36-question set and the 17 Dec results | `results.html` |
 
 ```bash
 # 1. the app (two terminals, as usual)
@@ -19,7 +20,7 @@ python -m http.server 8090 --bind 127.0.0.1 --directory presentation
 ```
 
 Open http://127.0.0.1:8090 and press **F** for fullscreen. → / Space / PageDown moves forward,
-← / PageUp goes back. `deck.css` and `deck.js` hold the shared look and keys.
+← / PageUp goes back, or click the ‹ › buttons at the bottom left. `deck.css` and `deck.js` hold the shared look and keys.
 
 ## The live demonstration slide
 
@@ -32,8 +33,8 @@ Open http://127.0.0.1:8090 and press **F** for fullscreen. → / Space / PageDow
 | R | reload the app |
 | Esc | leave focus mode |
 
-While you type in the app, every key goes to the app. Click anywhere outside the app window to
-give the keys back to the slide. Inside another deck that frames this page, navigation is also
+The keys stay with the slide until you click into the app; while you type there, every key goes to
+the app. Click anywhere outside the app window (or use ‹ ›) to give the keys back to the slide. Inside another deck that frames this page, navigation is also
 sent to the parent as `postMessage({type: "island-trails:navigate", direction})`.
 
 `?app=` can point at another local port (only `127.0.0.1` / `localhost` are accepted). If the app

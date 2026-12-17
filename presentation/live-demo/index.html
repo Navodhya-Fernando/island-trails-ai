@@ -188,6 +188,10 @@
   .script small { display: block; margin-top: .8cqh; font: 400 max(11px, .72cqw)/1.4 var(--ui); color: var(--soft); }
 
   /* hint for the presenter: shown briefly when the keys go back to the slide */
+  .pager { position: absolute; left: 1.2cqw; bottom: 1.4cqh; z-index: 6; display: flex; gap: .4cqw; }
+  .pager button { width: max(28px, 2cqw); aspect-ratio: 1; border: 0; border-radius: 50%; cursor: pointer;
+    background: rgba(11, 61, 64, .75); color: #fff; font: 700 max(14px, 1cqw)/1 var(--ui); }
+  .pager button:hover, .pager button:focus-visible { background: var(--deep); outline: 2px solid var(--gold); }
   .hint { position: absolute; left: 50%; bottom: 3.4cqh; z-index: 6; transform: translateX(-50%);
     padding: .9cqh 1.2cqw; border-radius: 999px; background: rgba(11, 61, 64, .88); color: #fff;
     font: 500 max(12px, .8cqw)/1 var(--ui); opacity: 0; transition: opacity .3s; pointer-events: none; }
@@ -267,6 +271,7 @@
     </div>
   </section>
 
+  <nav class="pager" aria-label="Slides"><button type="button" id="btn-prev" aria-label="Previous slide">‹</button><button type="button" id="btn-next" aria-label="Next slide">›</button></nav>
   <p class="hint" id="hint" role="status"></p>
 </main>
 
@@ -277,8 +282,8 @@
   const wanted = params.get("app") || "http://127.0.0.1:7860";
   const APP = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(wanted) ? wanted.replace(/\/$/, "") : "http://127.0.0.1:7860";
   const APP_URL = APP + "/?__theme=light";
-  // Defaults: the deck around this slide (presentation/architecture.html and results.html).
-  const PREV = params.get("prev") ?? "../architecture.html", NEXT = params.get("next") ?? "../results.html";
+  // Defaults: the deck around this slide (presentation/system.html and results.html).
+  const PREV = params.get("prev") ?? "../system.html", NEXT = params.get("next") ?? "../results.html";
 
   const $ = (id) => document.getElementById(id);
   const slide = $("slide"), frame = $("app"), cover = $("cover");
@@ -419,10 +424,19 @@
   });
 
   // Typing in the app keeps the keys there; clicking the slide gives them back.
-  let inApp = false;
+  // The app can grab focus on its own when it loads (autofocus). Only a real click into the
+  // app window hands the keys over; otherwise the slide takes them straight back.
+  let inApp = false, overApp = false;
+  const win = document.querySelector(".window");
+  win.addEventListener("pointerenter", () => { overApp = true; });
+  win.addEventListener("pointerleave", () => { overApp = false; });
   window.addEventListener("blur", () => setTimeout(() => {
-    if (document.activeElement === frame) { inApp = true; say("pointing", "Go on, ask me! I'm listening."); }
+    if (document.activeElement !== frame) return;
+    if (!overApp) { slide.focus(); return; }
+    inApp = true; say("pointing", "Go on, ask me! I'm listening.");
   }, 0));
+  $("btn-prev").onclick = () => go("prev");
+  $("btn-next").onclick = () => go("next");
   slide.addEventListener("pointerdown", (e) => {
     if (e.target.closest(".window")) return;
     slide.focus();

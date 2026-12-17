@@ -71,6 +71,9 @@ h2 { font-size: 3.6cqw; line-height: 1; }
 .foot { position: absolute; left: 1.6cqw; bottom: 1.2cqh; display: flex; gap: 1cqw; align-items: center;
   font: 500 .8cqw/1 var(--ui); color: #fff; opacity: .85; }
 .foot b { font-weight: 700; }
+.foot .pg { width: max(28px, 2cqw); aspect-ratio: 1; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(11, 61, 64, .75); color: #fff; font: 700 max(14px, 1cqw)/1 var(--ui); }
+.foot .pg:hover, .foot .pg:focus-visible { background: var(--deep); outline: 2px solid var(--gold); }
 .hint { position: absolute; left: 50%; bottom: 3cqh; transform: translate(-50%, 1cqh); opacity: 0;
   padding: .9cqh 1.2cqw; border-radius: 999px; background: rgba(11, 61, 64, .9); color: #fff;
   font: 500 .9cqw/1 var(--ui); transition: .25s; pointer-events: none; }
