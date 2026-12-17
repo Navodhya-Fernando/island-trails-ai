@@ -1,0 +1,37 @@
+qid,province,type,recall_at_5,reciprocal_rank
+Q01,North Western,normal,1,1.0
+Q02,North Western,normal,1,1.0
+Q03,Southern,normal,1,1.0
+Q04,Southern,normal,1,1.0
+Q05,Central,normal,1,1.0
+Q06,Central,normal,1,1.0
+Q07,North Central,normal,1,0.5
+Q08,Sabaragamuwa,normal,1,1.0
+Q09,Western,normal,1,0.25
+Q10,Western,normal,1,1.0
+Q11,Uva,normal,1,1.0
+Q12,Uva,normal,1,1.0
+Q13,Eastern,normal,1,1.0
+Q14,Eastern,normal,1,1.0
+Q15,Northern,multi_hop,1,1.0
+Q16,Northern,unanswerable,N/A,N/A
+Q17,Sabaragamuwa,unanswerable,N/A,N/A
+Q18,Sabaragamuwa,follow_up,1,1.0
+Q19,Eastern,follow_up,1,1.0
+Q20,Northern,normal,1,1.0
+Q21,Northern,follow_up,1,1.0
+Q22,,normal,1,1.0
+Q23,Western,multi_hop,1,1.0
+Q24,Southern,multi_hop,1,1.0
+Q25,North Central,multi_hop,1,0.5
+Q26,Eastern,multi_hop,1,1.0
+Q27,Uva,unanswerable,N/A,N/A
+Q28,Central,unanswerable,N/A,N/A
+Q29,Eastern,unanswerable,N/A,N/A
+Q30,Eastern,follow_up,1,1.0
+Q31,North Western,follow_up,1,1.0
+Q32,Central,tool_task,N/A,N/A
+Q33,Southern,tool_task,N/A,N/A
+Q34,Central,tool_task,N/A,N/A
+Q35,Uva,tool_task,N/A,N/A
+Q36,North Central,tool_task,N/A,N/A
