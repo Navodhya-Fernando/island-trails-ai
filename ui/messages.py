@@ -97,7 +97,7 @@ def refusal_message(question: str) -> str:
     # Use the existing local metadata; no provider calls or arbitrary question echo.
     names = {
         stop.place_name for stop in load_places().values()
-        if re.search(r"(?<!\w)" + re.escape(stop.place_name) + r"(?!\w)", question, re.I)
+        if re.search(r"(?<!\w)" + re.escape(stop.place_name) + r"(?!\w)", question, re.IGNORECASE)
     }
     if len(names) == 1:
         name = next(iter(names))
