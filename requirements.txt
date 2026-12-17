@@ -11,7 +11,7 @@ pandas>=2.1
 # Search
 rank-bm25>=0.2.2
 sentence-transformers>=3.0
-faiss-cpu>=1.8
+chromadb>=0.5,<2
 
 # Backend + LLM
 fastapi>=0.115

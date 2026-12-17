@@ -95,7 +95,7 @@ class RouteRequest(BaseModel):
 
 
 def indexes_ready() -> bool:
-    return (INDEX_DIR / "bm25_index.json").exists() and (INDEX_DIR / "dense.faiss").exists()
+    return (INDEX_DIR / "bm25_index.json").exists() and (INDEX_DIR / "chroma").exists()
 
 
 @asynccontextmanager

@@ -41,7 +41,7 @@ Wikipedia has none for, and prints a "Please check" list. Correct any place by h
 ## Run the assistant
 
 ```bash
-python -m app.search.build_index   # BM25 + FAISS indexes from data/processed/chunks.jsonl
+python -m app.search.build_index   # BM25 index + embeddings into ChromaDB, from data/processed/chunks.jsonl
 uvicorn app.main:app --reload --port 8010   # API on http://127.0.0.1:8010 (docs at /docs)
 python -m ui.app                            # Gradio screen on http://127.0.0.1:7860
 ```
@@ -53,6 +53,12 @@ answers in `ui/mock_api.py` instead.
 Local metrics now start automatically with the API at `http://127.0.0.1:9464/metrics`.
 Set `OBSERVABILITY_ENABLED=0` in the root `.env` or process environment to disable them.
 See [developer observability](docs/observability.md) to start Prometheus, Grafana and the console.
+
+**Search.** Hybrid retrieval: BM25 and dense search (all-MiniLM-L6-v2 embeddings) fused with
+reciprocal rank fusion, then a cross-encoder reranker. The embeddings are stored in **ChromaDB**,
+an open-source vector database that runs inside our app with its data in `data/index/chroma`
+(no server, account or cost). The region filter is a metadata filter inside the vector database.
+After pulling this change once, rebuild the indexes: `python -m app.search.build_index`.
 
 **Why port 8010:** port 8000 is the default for many other apps (and Docker projects). If one of
 them is running, requests to `localhost:8000` reach it instead of our API and every question
@@ -112,7 +118,34 @@ stays stateless: it recognises its own question in the chat history.
 | `eval/` | test questions, scoring, data checks | Salaf, Savindi |
 | `tests/` | pytest tests, run on every pull request | Savindi |
 
-The full "How to run" section is completed before Checkpoint 1.
+## Evaluation
+
+`eval/questions.csv` has 36 test cases: 16 normal, 5 multi-hop, 5 that the documents cannot
+answer, 5 tool tasks and 5 follow-ups (each follow-up names the question it follows).
+
+```bash
+python -m eval.retrieval_eval      # Recall@5 and MRR (normal, multi-hop, follow-up questions)
+python -m eval.compare_retrieval   # BM25 vs hybrid vs hybrid + reranker
+python -m eval.tool_eval           # tool tasks: right tool and places; response time (needs the API)
+```
+
+Results are saved in `eval/results/`.
+
+## Licences
+
+All tools and data are free (R9).
+
+| Component | Licence |
+|---|---|
+| FastAPI, Pydantic, BeautifulSoup | MIT |
+| Gradio, sentence-transformers, rank-bm25, ChromaDB, trafilatura, requests, Groq Python SDK | Apache 2.0 |
+| Embedding model all-MiniLM-L6-v2, cross-encoder reranker | Apache 2.0 |
+| Groq API (model `openai/gpt-oss-20b`, Apache 2.0) | free tier |
+| Leaflet (map), OSRM (routing) | BSD 2-Clause |
+| Wikipedia and Wikivoyage text | CC BY-SA 4.0 (attributed by source links) |
+| OpenStreetMap data (map tiles, routes, geocoding) | ODbL, © OpenStreetMap contributors |
+| Wikimedia Commons photos | each photo's own licence, shown with its credit |
+| SLTDA and official tourism pages | public documents, cited by link |
 
 ## Working rules
 
