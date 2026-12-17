@@ -44,6 +44,8 @@ Wikipedia has none for, and prints a "Please check" list. Correct any place by h
 python -m app.search.build_index   # BM25 index + embeddings into ChromaDB, from data/processed/chunks.jsonl
 uvicorn app.main:app --reload --port 8010   # API on http://127.0.0.1:8010 (docs at /docs)
 python -m ui.app                            # Gradio screen on http://127.0.0.1:7860
+python -m app.search.show "Can I go whale watching in Mirissa?" --region Southern
+#   prints each search step: keyword (BM25) top 5, vector (ChromaDB) top 5, combined, reranked
 ```
 
 Run the API and the UI in two terminals. The UI calls the API at `API_URL` from `.env`
@@ -52,6 +54,7 @@ answers in `ui/mock_api.py` instead.
 
 Local metrics now start automatically with the API at `http://127.0.0.1:9464/metrics`.
 Set `OBSERVABILITY_ENABLED=0` in the root `.env` or process environment to disable them.
+The Checkpoint 1 demo plan is in [docs/checkpoint-1-demo.md](docs/checkpoint-1-demo.md).
 See [developer observability](docs/observability.md) to start Prometheus, Grafana and the console.
 
 **Search.** Hybrid retrieval: BM25 and dense search (all-MiniLM-L6-v2 embeddings) fused with
