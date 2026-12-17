@@ -200,12 +200,6 @@ class DenseSearch:
                 continue
 
             chunk = self.chunks[int(index)]
-            
-        for score, index in zip(scores[0], indices[0]):
-            if index < 0:
-                continue
-
-            chunk = self.chunks[int(index)]
 
             if (
                 province is not None
