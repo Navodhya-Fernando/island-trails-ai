@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works · Island Trails AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gemunu+Libre:wght@500;700&family=Abhaya+Libre:wght@400;600&family=Figtree:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+<style>
+  .head { position: absolute; left: 4cqw; top: 6cqh; }
+
+  /* the pipeline: a trail of stops joined by a dashed path */
+  .trail { position: absolute; left: 4cqw; right: 4cqw; top: 27cqh; margin: 0; padding: 0; list-style: none;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.2cqw; }
+  .trail::before { content: ""; position: absolute; left: 4cqw; right: 4cqw; top: 3.2cqh; z-index: -1;
+    border-top: .25cqw dashed rgba(255, 255, 255, .85); }
+  .stop { display: flex; flex-direction: column; gap: 1cqh; }
+  .pin { width: 6.4cqh; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+    background: var(--deep); color: var(--gold); font: 700 1.5cqw/1 var(--display);
+    box-shadow: 0 0 0 .35cqw rgba(255, 255, 255, .85); }
+  .card { padding: 1.6cqh 1.1cqw; min-height: 27cqh; }
+  .card h3 { margin: 0 0 .9cqh; font: 700 1.6cqw/1 var(--display); color: var(--deep); }
+  .card p { margin: 0; font: 400 .98cqw/1.4 var(--ui); color: var(--ink); }
+  .card .tool { display: block; margin-top: 1.2cqh; font: 600 .82cqw/1.3 var(--ui); color: var(--teal); }
+
+  /* the side road: the route tool */
+  .route { position: absolute; left: 4cqw; top: 70cqh; width: 40cqw; padding: 1.6cqh 1.2cqw;
+    display: flex; gap: 1.1cqw; align-items: flex-start; }
+  .route h3 { margin: 0 0 .7cqh; font: 700 1.45cqw/1 var(--display); color: var(--deep); }
+  .route p { margin: 0; font: 400 .95cqw/1.4 var(--ui); }
+  .route svg { flex: none; width: 3.4cqw; color: var(--teal); }
+
+  .why { position: absolute; left: 46.5cqw; right: 4cqw; top: 70cqh; padding: 1.6cqh 1.4cqw; }
+  .why h3 { margin: 0 0 .8cqh; font: 700 1.45cqw/1 var(--display); color: var(--deep); }
+  .why ul { margin: 0; padding-left: 1.1cqw; display: grid; grid-template-columns: 1fr 1fr; gap: .6cqh 2cqw; }
+  .why li { font: 400 .92cqw/1.35 var(--ui); }
+  .why li b { color: var(--teal); }
+</style>
+</head>
+<body data-prev="index.html" data-next="system.html">
+<main class="slide" tabindex="-1" aria-label="How it works">
+  <header class="head">
+    <p class="kicker">HOW IT WORKS</p>
+    <h2>From a question to a cited answer</h2>
+  </header>
+
+  <ol class="trail">
+    <li class="stop"><span class="pin">1</span>
+      <div class="card glass"><h3>Documents</h3>
+        <p>70 places across all 9 provinces from Wikipedia and Wikivoyage, plus SLTDA reports.
+          Cleaned and split into 1,649 chunks, each tagged with place, province and source.</p>
+        <span class="tool">trafilatura · BeautifulSoup</span></div></li>
+    <li class="stop"><span class="pin">2</span>
+      <div class="card glass"><h3>Hybrid search</h3>
+        <p>Keyword search catches names like “Keerimalai”; meaning search catches “where can I see whales”.
+          Both searches stay inside the region you pick.</p>
+        <span class="tool">BM25 · MiniLM embeddings in ChromaDB</span></div></li>
+    <li class="stop"><span class="pin">3</span>
+      <div class="card glass"><h3>Fuse and rerank</h3>
+        <p>The top 20 from each search are merged by rank, then a cross-encoder reads each chunk against
+          the question and keeps the best 5.</p>
+        <span class="tool">Reciprocal rank fusion · MS MARCO cross-encoder</span></div></li>
+    <li class="stop"><span class="pin">4</span>
+      <div class="card glass"><h3>Answer</h3>
+        <p>The model writes only from the top 3. Sentences without a [n] citation are dropped; if none
+          are left, it refuses. Follow-ups are rewritten into a full question before the search.</p>
+        <span class="tool">Groq · gpt-oss-20b · extractive backup</span></div></li>
+    <li class="stop"><span class="pin">5</span>
+      <div class="card glass"><h3>Guide අයියා</h3>
+        <p>FastAPI serves the answer with its sources; the Gradio app shows it with photos,
+          the region picker and the live map.</p>
+        <span class="tool">FastAPI · Gradio · Leaflet</span></div></li>
+  </ol>
+
+  <section class="route glass">
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="10" r="5"/><circle cx="36" cy="38" r="5"/><path d="M12 15v6c0 5 4 7 10 7h4c6 0 10 2 10 5"/></svg>
+    <div><h3>Route tool</h3>
+      <p>“How do I get to Sigiriya?” asks where you are staying, finds it on OpenStreetMap,
+        then plans the drive with OSRM and draws it on the map.</p></div>
+  </section>
+
+  <section class="why glass">
+    <h3>Why we built it this way</h3>
+    <ul>
+      <li><b>Two searches</b> because place names and meaning fail in different ways.</li>
+      <li><b>Refuse, don’t guess:</b> no citation, no answer.</li>
+      <li><b>ChromaDB</b> gives us a real vector store and the metadata filter.</li>
+      <li><b>Free tools only</b>, with licences listed in the README.</li>
+    </ul>
+  </section>
+
+  <p class="foot"><b>2</b> / 5 · <span>← → slides · F fullscreen</span></p>
+</main>
+<script src="deck.js"></script>
+</body>
+</html>

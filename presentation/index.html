@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Island Trails AI · Checkpoint 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gemunu+Libre:wght@500;700&family=Abhaya+Libre:wght@400;600&family=Figtree:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+<style>
+  .title { position: absolute; left: 6cqw; top: 13cqh; width: 58cqw; }
+  .title h1 { font-size: 7.4cqw; line-height: .92; }
+  .title h1 .si { display: block; color: var(--gold); font-size: 8.4cqw; line-height: 1.2; }
+  .title .lede { font-size: 1.9cqw; }
+
+  .team { position: absolute; left: 6cqw; bottom: 6cqh; width: 64cqw; padding: 2cqh 1.6cqw;
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: .8cqw; }
+  .team div { display: flex; flex-direction: column; gap: .7cqh; }
+  .team b { font: 700 1.25cqw/1.05 var(--display); color: var(--deep); }
+  .team span { font: 500 .82cqw/1.25 var(--ui); color: var(--soft); }
+
+  .guide { right: 9cqw; width: 22cqw; height: 86cqh; }
+  .guide img { height: 66cqh; }
+  .bubble { max-width: 18cqw; }
+  .meta { position: absolute; left: 6cqw; top: 6cqh; font: 600 1cqw/1 var(--ui); color: var(--mint);
+    letter-spacing: .06em; text-shadow: 0 1px 6px rgba(0, 0, 0, .25); }
+</style>
+</head>
+<body data-next="architecture.html">
+<main class="slide" tabindex="-1" aria-label="Title">
+  <p class="meta">HNDDSFTM0605 Generative AI for Information Access · Case 2 · Checkpoint 1</p>
+
+  <section class="title">
+    <p class="kicker">ISLAND TRAILS AI</p>
+    <h1>Meet Guide <span class="si" lang="si">අයියා</span></h1>
+    <p class="lede">A Sri Lankan travel assistant that answers from our own documents, cites every fact,
+      and plans the drive between places.</p>
+  </section>
+
+  <section class="team glass" aria-label="Team">
+    <div><b>Navodhya</b><span>Coordinator, data pipeline, DevOps</span></div>
+    <div><b>Abhimani</b><span>Data engineering</span></div>
+    <div><b>Imashi</b><span>Backend and search</span></div>
+    <div><b>Thivyashini</b><span>LLM and answers</span></div>
+    <div><b>Hisney</b><span>Frontend</span></div>
+    <div><b>Salaf</b><span>QA and evaluation</span></div>
+    <div><b>Savindi</b><span>QA and test automation</span></div>
+  </section>
+
+  <figure class="guide" aria-hidden="true">
+    <p class="bubble">Ayubowan! <b>Ask me anything about Sri Lanka.</b></p>
+    <img src="live-demo/assets/waving.webp" alt="">
+  </figure>
+
+  <p class="foot"><b>1</b> / 5 · <span>→ next · F fullscreen</span></p>
+</main>
+<script src="deck.js"></script>
+</body>
+</html>
