@@ -1,18 +1,27 @@
 # Presentation
 
-`live-demo/` is the Checkpoint 1 live demonstration slide: Guide අයියා on the left, the running
-chatbot embedded on the right. It only works locally, which keeps our API and the developer
-console off the internet.
+The Checkpoint 1 deck: four slides in the Guide අයියා style. Slide 3 embeds the running chatbot,
+so the deck only works locally, which keeps our API and the developer console off the internet.
+
+| Slide | File |
+|---|---|
+| 1. Title and team | `index.html` |
+| 2. How it works: the pipeline, the route tool, why we built it this way | `architecture.html` |
+| 3. Live demonstration: the app inside the slide, with the demo questions card | `live-demo/index.html` |
+| 4. How we test it: the 36-question set and the 17 Dec results | `results.html` |
 
 ```bash
 # 1. the app (two terminals, as usual)
 uvicorn app.main:app --reload --port 8010
 python -m ui.app
-# 2. the slide (a third terminal)
-python -m http.server 8090 --bind 127.0.0.1 --directory presentation/live-demo
+# 2. the deck (a third terminal)
+python -m http.server 8090 --bind 127.0.0.1 --directory presentation
 ```
 
-Open http://127.0.0.1:8090 and press **F** for fullscreen.
+Open http://127.0.0.1:8090 and press **F** for fullscreen. → / Space / PageDown moves forward,
+← / PageUp goes back. `deck.css` and `deck.js` hold the shared look and keys.
+
+## The live demonstration slide
 
 | Key (when the slide has focus) | Does |
 |---|---|
@@ -29,4 +38,4 @@ sent to the parent as `postMessage({type: "island-trails:navigate", direction})`
 
 `?app=` can point at another local port (only `127.0.0.1` / `localhost` are accepted). If the app
 is not running, the slide says so and offers **Try again** and **Open application**. The mascot
-images in `assets/` are copies of `ui/assets/guide/`. The chatbot code is not changed.
+images in `live-demo/assets/` are copies of `ui/assets/guide/`. The chatbot code is not changed.

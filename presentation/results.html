@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How we test it · Island Trails AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gemunu+Libre:wght@500;700&family=Abhaya+Libre:wght@400;600&family=Figtree:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+<style>
+  .head { position: absolute; left: 4cqw; top: 6cqh; }
+
+  /* left: the test set, one row per question type, one block per question */
+  .set { position: absolute; left: 4cqw; top: 27cqh; width: 40cqw; padding: 2.2cqh 1.6cqw; }
+  .set h3, .score h3, .next h3 { margin: 0 0 1.6cqh; font: 700 1.5cqw/1 var(--display); color: var(--deep); }
+  .row { display: grid; grid-template-columns: 9cqw 1fr 2.4cqw; align-items: center; gap: .8cqw; margin-bottom: 1.3cqh; }
+  .row span { font: 500 .95cqw/1.2 var(--ui); }
+  .row em { font: 700 1.1cqw/1 var(--ui); font-style: normal; text-align: right; color: var(--deep); }
+  .dots { display: flex; flex-wrap: wrap; gap: .3cqw; }
+  .dots i { width: 1.1cqw; height: 2.2cqh; border-radius: .25cqw; background: var(--teal); }
+  .row.tool .dots i { background: var(--gold); }
+  .set small { display: block; margin-top: 1.2cqh; font: 400 .85cqw/1.4 var(--ui); color: var(--soft); }
+
+  /* middle: what the numbers say */
+  .score { position: absolute; left: 46.5cqw; top: 27cqh; width: 26cqw; padding: 2.2cqh 1.6cqw; }
+  .score dl { margin: 0; display: grid; gap: 1.8cqh; }
+  .score dt { font: 700 3.2cqw/1 var(--display); color: var(--teal); }
+  .score dd { margin: .4cqh 0 0; font: 400 .95cqw/1.35 var(--ui); }
+
+  .next { position: absolute; left: 46.5cqw; top: 75cqh; width: 26cqw; padding: 1.8cqh 1.6cqw; }
+  .next h3 { margin-bottom: .8cqh; font-size: 1.3cqw; }
+  .next p { margin: 0; font: 400 .92cqw/1.4 var(--ui); }
+
+  .guide { right: 3cqw; width: 22cqw; height: 92cqh; }
+  .guide img { height: 62cqh; }
+  .bubble { max-width: 19cqw; }
+</style>
+</head>
+<body data-prev="live-demo/index.html?prev=../architecture.html&amp;next=../results.html">
+<main class="slide" tabindex="-1" aria-label="How we test it">
+  <header class="head">
+    <p class="kicker">HOW WE TEST IT</p>
+    <h2>36 questions across all five types</h2>
+  </header>
+
+  <section class="set glass" aria-label="Test set">
+    <h3>The test set (R7 asks for 30)</h3>
+    <div class="row"><span>Normal</span><div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>16</em></div>
+    <div class="row"><span>Multi-hop</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
+    <div class="row"><span>Follow-up</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
+    <div class="row"><span>Cannot answer</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
+    <div class="row tool"><span>Tool task</span><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><em>5</em></div>
+    <small>Each question lists the places that should come back. Tool tasks are checked against the
+      live API: right tool called, every stop on the route.</small>
+  </section>
+
+  <section class="score glass" aria-label="Results on 17 Dec">
+    <h3>Results, 17 Dec</h3>
+    <dl>
+      <div><dt>1.00</dt><dd>Recall@5: the right place was in the top 5 for all 26 searchable questions</dd></div>
+      <div><dt>0.93</dt><dd>MRR: it was usually the first result (all but 3 questions)</dd></div>
+      <div><dt>5 / 5</dt><dd>Tool tasks passed, median 1.2 s per answer</dd></div>
+    </dl>
+  </section>
+
+  <section class="next glass">
+    <h3>Next, for Checkpoint 2</h3>
+    <p>A LangGraph agent that chooses its own tools, and a knowledge graph of places.</p>
+  </section>
+
+  <figure class="guide" aria-hidden="true">
+    <p class="bubble">Thank you! <b>Questions?</b></p>
+    <img src="live-demo/assets/pointing.webp" alt="">
+  </figure>
+
+  <p class="foot"><b>4</b> / 4 · <span>← back · F fullscreen</span></p>
+</main>
+<script src="deck.js"></script>
+</body>
+</html>
