@@ -104,7 +104,7 @@ async def lifespan(_app: FastAPI):
 
     Skipped when the indexes are not built yet; /ask then answers with a clear 503.
     """
-    with local_exporter():
+    with local_exporter(enabled=settings.observability_enabled, port=settings.observability_port):
         READY.set(0)
         if indexes_ready():
             try:
