@@ -82,20 +82,20 @@ def test_richmond_castle_dedicated_heading_keeps_context():
 
 
 def test_richmond_castle_listing_keeps_continuations_but_resets_on_other_attractions():
-    sections = [{"section": "See", "text": "\n".join([
-        "A beach near Richmond Castle has beautiful views.",
-        "2 Richmond Castle is a historic mansion.",
-        "The mansion has an ornate staircase.",
-        "It has an extensive garden.",
-        "Calido Beach is a popular attraction.",
-        "It has a sandy shoreline.",
-        "Kalutara Vihara is another landmark.",
-    ])}]
-    assert filter_richmond_castle_sections(sections) == [{"section": "See", "text": "\n".join([
-        "2 Richmond Castle is a historic mansion.",
-        "The mansion has an ornate staircase.",
-        "It has an extensive garden.",
-    ])}]
+    sections = [{"section": "See", "text": (
+        "A beach near Richmond Castle has beautiful views.\n"
+        "2 Richmond Castle is a historic mansion.\n"
+        "The mansion has an ornate staircase.\n"
+        "It has an extensive garden.\n"
+        "Calido Beach is a popular attraction.\n"
+        "It has a sandy shoreline.\n"
+        "Kalutara Vihara is another landmark."
+    )}]
+    assert filter_richmond_castle_sections(sections) == [{"section": "See", "text": (
+        "2 Richmond Castle is a historic mansion.\n"
+        "The mansion has an ornate staircase.\n"
+        "It has an extensive garden."
+    )}]
 
 
 def test_richmond_castle_extract_and_chunk_are_scoped(tmp_path):
