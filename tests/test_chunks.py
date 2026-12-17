@@ -73,3 +73,16 @@ def test_valid_dates(chunks: list[dict]) -> None:
         assert parsed.isoformat() == downloaded, (
             f"Invalid date in {chunk['chunk_id']}"
         )
+
+
+def test_processed_richmond_castle_wikivoyage_has_relevant_content():
+    records = [json.loads(line) for line in PROCESSED_FILE.read_text(encoding="utf-8").splitlines() if line]
+    castle_chunks = [
+        chunk for chunk in records
+        if chunk["place_id"] == "WST-05" and chunk["source_type"] == "wikivoyage"
+    ]
+    assert castle_chunks, "Keep at least one relevant Wikivoyage chunk for Richmond Castle"
+    text = "\n".join(chunk["text"] for chunk in castle_chunks)
+    assert "richmond castle" in text.casefold()
+    for unrelated in ("Kalutara Vihara or Gangatilaka Vihara", "Calido Beach is a popular beach", "Mermaid Hotel & Club"):
+        assert unrelated not in text
