@@ -260,7 +260,7 @@
       </div>
 
       <aside class="script" id="script" hidden aria-label="Demo questions">
-        <h3>Demo questions, one of each type</h3>
+        <h3>Demo questions by type</h3>
         <ol id="questions"></ol>
         <small>Click to copy, then paste into the app with Ctrl+V.</small>
       </aside>
@@ -364,15 +364,17 @@
   $("btn-script").onclick = () => script();
 
   // demo questions: copy to the clipboard (the app is on another origin, so we never type into it)
-  // One per question type, each checked against the live API on 17 Dec.
+  // The five question types of the brief (R7), plus the metadata filter (R2).
+  // Each one was checked against the live API on 17 Dec.
   const QUESTIONS = [
-    { type: "Factual", q: "Can I go whale watching in Mirissa?" },
+    { type: "Normal", q: "Can I go whale watching in Mirissa?" },
     { type: "Follow-up", q: "Which historic fort in Jaffna is known for its Portuguese origins and later Dutch colonial influence?" },
     { type: "Follow-up", q: "Who originally built the fort, and which colonial powers later expanded it?", note: "ask straight after the one above" },
     { type: "Multi-hop", q: "Which place is identified as the largest museum in Sri Lanka, and which place is a prominent Buddhist temple in Colombo?" },
-    { type: "Unanswerable", q: "What is the exact water temperature of Keerimalai Springs throughout the year?", note: "should be refused" },
-    { type: "Region filter", q: "Which historic fort has Portuguese origins and later Dutch influence?", note: "pick Northern, ask, then Southern and ask again" },
-    { type: "Directions", q: "How do I get to Sigiriya?", note: "then reply: I'm staying in Negombo" },
+    { type: "Cannot answer", q: "What is the exact water temperature of Keerimalai Springs throughout the year?", note: "should be refused" },
+    { type: "Tool task", q: "How do I get to Sigiriya?", note: "then reply: I'm staying in Negombo" },
+    { type: "Tool task", q: "Plan a route from the Temple of the Tooth to Sigiriya and Dambulla" },
+    { type: "Metadata filter", q: "Which historic fort has Portuguese origins and later Dutch influence?", note: "pick Northern, ask, then Southern and ask again" },
   ];
   for (const { type, q, note } of QUESTIONS) {
     const li = document.createElement("li"), b = document.createElement("button");
