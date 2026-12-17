@@ -77,7 +77,7 @@ def results() -> dict:
 
 
 class Handler(SimpleHTTPRequestHandler):
-    def do_GET(self):  # noqa: N802 (http.server naming)
+    def do_GET(self):
         if self.path.split("?")[0] == "/api/results":
             body = json.dumps(results()).encode()
             self.send_response(200)
