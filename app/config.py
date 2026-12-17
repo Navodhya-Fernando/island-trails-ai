@@ -28,6 +28,10 @@ class Settings(BaseSettings):
 
     groq_model: str = "openai/gpt-oss-20b"
 
+    # Local developer telemetry. Can be disabled in .env or the process environment.
+    observability_enabled: bool = True
+    observability_port: int = Field(default=9464, ge=1, le=65535)
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
         env_file_encoding="utf-8",

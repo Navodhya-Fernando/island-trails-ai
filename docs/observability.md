@@ -18,11 +18,26 @@ Set a strong unique GRAFANA_ADMIN_PASSWORD in observability/.env (ignored by Git
 docker compose --env-file observability/.env -f observability/compose.yaml up -d
 ```
 
-Start FastAPI in a separate terminal, single worker, without reload for this initial demo:
+Start FastAPI in a separate terminal, using a single worker:
 
 ```bash
-OBSERVABILITY_ENABLED=1 python -m uvicorn app.main:app --host 127.0.0.1 --port 8010
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8010
 ```
+
+The metrics exporter automatically starts with the FastAPI lifespan on
+`127.0.0.1:9464`. No enable command is required. Set `OBSERVABILITY_ENABLED=0`
+in the root `.env` or in the process environment to disable the exporter and
+its structured log writer. `OBSERVABILITY_PORT` can override the port if the
+Prometheus scrape target is updated to match. Process environment variables take
+precedence over the root `.env` file.
+
+Use a single API worker; `--reload` is supported for local development. The
+startup log reports the exporter URL. If the port is already occupied, the API
+continues without running a duplicate exporter or rotating log writer, and logs
+a warning. If the log directory is unwritable, metrics still run without
+structured logs. Stop the old API process before restarting to avoid stale
+metrics. Grafana, Prometheus and the optional Node console still need to be
+started separately.
 
 Start the existing chatbot as usual:
 

@@ -50,6 +50,10 @@ Run the API and the UI in two terminals. The UI calls the API at `API_URL` from 
 (`http://127.0.0.1:8010`). Leave `API_URL` empty, or set `USE_MOCK_API=1`, to use the mock
 answers in `ui/mock_api.py` instead.
 
+Local metrics now start automatically with the API at `http://127.0.0.1:9464/metrics`.
+Set `OBSERVABILITY_ENABLED=0` in the root `.env` or process environment to disable them.
+See [developer observability](docs/observability.md) to start Prometheus, Grafana and the console.
+
 **Why port 8010:** port 8000 is the default for many other apps (and Docker projects). If one of
 them is running, requests to `localhost:8000` reach it instead of our API and every question
 fails with `404 Not Found`. If 8010 is busy too, pick another port and change `API_URL` to match.

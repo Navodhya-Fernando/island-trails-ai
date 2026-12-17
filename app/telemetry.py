@@ -1,9 +1,8 @@
-"""Local, opt-in observability. Never record prompts, credentials or raw provider bodies."""
+"""Local, default-on observability. Never record prompts, credentials or raw provider bodies."""
 from __future__ import annotations
 
 import json
 import logging
-import os
 import time
 import traceback
 from contextlib import contextmanager
@@ -31,6 +30,7 @@ QUOTA_UPDATED = Gauge("island_groq_quota_updated_seconds", "Quota observation ti
 READY = Gauge("island_search_ready", "Search engine successfully loaded")
 LOG = logging.getLogger("island_trails.telemetry")
 LOG.propagate = False
+STARTUP_LOG = logging.getLogger("uvicorn.error")
 
 _HEADERS = {
     "x-ratelimit-limit-requests": "request_limit",
@@ -211,26 +211,55 @@ def install_middleware(app) -> None:
 
 
 @contextmanager
-def local_exporter():
-    """Opt-in, single-process exporter; keep metrics off the public API."""
-    if os.getenv("OBSERVABILITY_ENABLED") != "1":
+def local_exporter(*, enabled: bool = True, port: int = 9464):
+    """Start loopback-only telemetry for the API lifespan, unless disabled."""
+    if not enabled:
         yield
         return
-    folder = ROOT / "logs"
-    folder.mkdir(mode=0o700, exist_ok=True)
-    handler = RotatingFileHandler(folder / "telemetry.jsonl", maxBytes=5_000_000, backupCount=4,
-                                  encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(message)s"))
-    LOG.addHandler(handler)
-    LOG.setLevel(logging.INFO)
-    server = None
+
     try:
-        server, _thread = start_http_server(int(os.getenv("OBSERVABILITY_PORT", "9464")), addr="127.0.0.1")
-        event("exporter_started")
+        server, _thread = start_http_server(port, addr="127.0.0.1")
+    except OSError as exc:
+        # A stale process or another worker may own the port. Keep serving the API,
+        # but don't open a second rotating log writer in that process.
+        STARTUP_LOG.warning(
+            "Telemetry exporter cannot bind 127.0.0.1:%s (%s, errno=%s); "
+            "API will continue without local telemetry.",
+            port, type(exc).__name__, exc.errno,
+        )
+        yield
+        return
+
+    handler = None
+    previous_level = LOG.level
+    try:
+        STARTUP_LOG.info("Telemetry exporter listening on http://127.0.0.1:%s/metrics", port)
+        try:
+            folder = ROOT / "logs"
+            folder.mkdir(mode=0o700, exist_ok=True)
+            handler = RotatingFileHandler(
+                folder / "telemetry.jsonl", maxBytes=5_000_000, backupCount=4, encoding="utf-8",
+            )
+        except OSError as exc:
+            STARTUP_LOG.warning(
+                "Telemetry log unavailable (%s, errno=%s); metrics remain available.",
+                type(exc).__name__, exc.errno,
+            )
+        else:
+            handler.setFormatter(logging.Formatter("%(message)s"))
+            LOG.addHandler(handler)
+            LOG.setLevel(logging.INFO)
+            event("exporter_started")
+
         yield
     finally:
-        if server is not None:
+        try:
             server.shutdown()
-            server.server_close()
-        LOG.removeHandler(handler)
-        handler.close()
+        finally:
+            try:
+                server.server_close()
+            finally:
+                if handler is not None:
+                    LOG.removeHandler(handler)
+                    handler.close()
+                LOG.setLevel(previous_level)
