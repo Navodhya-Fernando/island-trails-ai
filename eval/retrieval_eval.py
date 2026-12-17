@@ -41,7 +41,7 @@ def evaluate_question(question):
     results = search(
         query,
         k=TOP_K,
-        province=question["province"]
+        province=question["province"].strip() or None,
     )
 
     # Expected relevant place IDs
