@@ -49,13 +49,13 @@
   <ol class="trail">
     <li class="stop"><span class="pin">1</span>
       <div class="card glass"><h3>Documents</h3>
-        <p>71 places across all 9 provinces from Wikipedia and Wikivoyage, plus SLTDA reports.
+        <p>70 places across all 9 provinces from Wikipedia and Wikivoyage, plus SLTDA reports.
           Cleaned and split into 1,649 chunks, each tagged with place, province and source.</p>
         <span class="tool">trafilatura · BeautifulSoup</span></div></li>
     <li class="stop"><span class="pin">2</span>
       <div class="card glass"><h3>Hybrid search</h3>
         <p>Keyword search catches names like “Keerimalai”; meaning search catches “where can I see whales”.
-          The province filter runs inside the vector database.</p>
+          Both searches stay inside the region you pick.</p>
         <span class="tool">BM25 · MiniLM embeddings in ChromaDB</span></div></li>
     <li class="stop"><span class="pin">3</span>
       <div class="card glass"><h3>Fuse and rerank</h3>
@@ -64,8 +64,8 @@
         <span class="tool">Reciprocal rank fusion · MS MARCO cross-encoder</span></div></li>
     <li class="stop"><span class="pin">4</span>
       <div class="card glass"><h3>Answer</h3>
-        <p>The model writes only from those 5 chunks. Every sentence must carry a [n] citation, or the
-          answer is refused. A follow-up is first rewritten into a full question.</p>
+        <p>The model writes only from the top 3. Sentences without a [n] citation are dropped; if none
+          are left, it refuses. Follow-ups are rewritten into a full question before the search.</p>
         <span class="tool">Groq · gpt-oss-20b · extractive backup</span></div></li>
     <li class="stop"><span class="pin">5</span>
       <div class="card glass"><h3>Guide අයියා</h3>
