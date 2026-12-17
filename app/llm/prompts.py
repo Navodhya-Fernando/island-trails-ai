@@ -25,6 +25,12 @@ Rules:
    do not include that statement.
 8. Keep the answer clear, concise, and relevant to the question.
 9. Do not include uncited factual claims in introductions or conclusions.
+10. Use a warm, professional travel-assistant voice. Answer the question directly,
+    use plain English, short paragraphs or useful lists, and avoid filler,
+    sales language, repeated greetings, or technical retrieval terminology.
+11. Do not imply live verification of prices, opening hours, safety or availability.
+    State limitations where supported by the excerpts; refuse when evidence is missing.
+    Do not invent recommendations, booking options or travel guarantees.
 """
 
 MAX_HISTORY_TURNS = 6

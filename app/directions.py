@@ -19,7 +19,7 @@ NOMINATIM = "https://nominatim.openstreetmap.org/search"
 # The question Guide Aiya asks; the API recognises its own question in the history.
 ASK_ORIGIN = "Happy to help you get to **{place}**! Where are you starting from?"
 ASK_ORIGIN_HINT = (" Tell me a town or the area of your hotel, for example Colombo, "
-                   "Negombo or Kandy, and I'll map the route.")
+                   "Negombo or Kandy, and I'll look up a driving route.")
 _ASK_ORIGIN_MARK = re.compile(r"^Happy to help you get to \*\*(.+?)\*\*!", re.MULTILINE)
 
 DIRECTIONS = re.compile(

@@ -227,7 +227,8 @@ def _directions_answer(start_text: str, destinations: list) -> AskResponse:
     if start is None:
         return AskResponse(
             # the question stays on its own line so the next reply is still read as a start
-            answer=(f"I couldn't find \"{start_text.strip()}\" on the map.\n\n"
+            answer=("I couldn't find that starting point in Sri Lanka. "
+                    "Try the nearest town or a more specific location.\n\n"
                     + ask_origin_text(destination)),
             tool_calls=[ToolCall(name="find_location", arguments={"text": start_text},
                                  result_summary="not found in Sri Lanka")],

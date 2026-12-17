@@ -6,19 +6,29 @@ The whole screen fits the browser window; only the conversation and source list 
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import gradio as gr
 
 from app.schemas import PROVINCES, AskRequest
 from ui import guide
-from ui.api_client import ask_backend, using_mock
+from ui.api_client import ask_backend, error_response, using_mock
 from ui.components import (
     header_html,
     link_citations,
     sources_html,
     unlink_citations,
     window_bar,
+)
+from ui.messages import (
+    LEGACY_ERROR_PREFIX,
+    LEGACY_REFUSED_PREFIX,
+    SOCIAL_MESSAGES,
+    canonical_answer,
+    is_error_message,
+    present,
+    social_reply,
 )
 from ui.photos import answer_photo, route_photos, strip_photos
 from ui.regions import region_css, wall_html
@@ -40,8 +50,9 @@ FORCE_LIGHT_JS = """() => {
     window.location.replace(u.href);
   }
 }"""
-REFUSED_PREFIX = "**Not in my documents.** "
-ERROR_PREFIX = "**Service error.** "
+REFUSED_PREFIX = LEGACY_REFUSED_PREFIX
+ERROR_PREFIX = LEGACY_ERROR_PREFIX
+log = logging.getLogger("island_trails.ui")
 EXAMPLES = [
     "What is special about Sigiriya?",
     "How do I get to Nine Arches Bridge?",
@@ -51,7 +62,7 @@ EXAMPLES = [
 CHAT_PLACEHOLDER = (
     "## ආයුබෝවන්! I'm Guide අයියා.\n"
     "Ask me about a temple, a beach, a national park or a hill-country town. "
-    "Pick a region and I'll keep to that part of the island."
+    "Choose a region to explore, or ask about a specific attraction anywhere on the island."
 )
 
 
@@ -74,7 +85,7 @@ def region_choices() -> list[tuple[str, str]]:
 def _strip_prefix(message: dict) -> dict:
     content = message["content"]
     if message["role"] == "assistant" and isinstance(content, str):
-        content = strip_photos(content).removeprefix(REFUSED_PREFIX)
+        content = strip_photos(content)
         content = unlink_citations(content)
     return {"role": message["role"], "content": content}
 
@@ -89,13 +100,17 @@ def clean_history(history: list[dict]) -> list[dict]:
         if (
             message["role"] == "assistant"
             and isinstance(content, str)
-            and content.startswith(ERROR_PREFIX)
+            and (is_error_message(content) or content in SOCIAL_MESSAGES.values())
         ):
             if cleaned and cleaned[-1]["role"] == "user":
                 cleaned.pop()
             continue
 
-        cleaned.append(_strip_prefix(message))
+        turn = _strip_prefix(message)
+        if turn["role"] == "assistant" and isinstance(turn["content"], str):
+            question = cleaned[-1]["content"] if cleaned and cleaned[-1]["role"] == "user" else ""
+            turn["content"] = canonical_answer(turn["content"], question)
+        cleaned.append(turn)
 
     return cleaned
 
@@ -109,44 +124,39 @@ def respond(question: str, history: list[dict], province: str):
         return
 
     pending = history + [{"role": "user", "content": question}]
-    yield "", pending, gr.skip(), guide.thinking(), gr.skip()
+    social = social_reply(question)
+    if social is not None:
+        final = pending + [{"role": "assistant", "content": social}]
+        yield "", final, sources_html([], state="social"), guide.for_state("social"), ""
+        return
 
-    request = AskRequest(
-        question=question,
-        history=clean_history(history),
-        province=None if province in (None, "", ALL) else province,
-    )
-    response = ask_backend(request)
+    yield "", pending, sources_html([], state="searching"), guide.thinking(), ""
 
-    answer = link_citations(response["answer"], response["sources"])
+    try:
+        request = AskRequest(
+            question=question,
+            history=clean_history(history),
+            province=None if province in (None, "", ALL) else province,
+        )
+        response = ask_backend(request)
+    except Exception as exc:  # noqa: BLE001 - the UI boundary must recover safely
+        log.warning("ui_unexpected_failure exception_type=%s", type(exc).__name__)
+        response = error_response("unexpected")
+
+    presentation = present(question, response)
+    state = presentation.state
+    answer = link_citations(presentation.answer, response["sources"])
     route = response.get("route")
-    tools = [t.get("name") for t in response.get("tool_calls", [])]
-    if response.get("ui_error", False):
-        answer = ERROR_PREFIX + answer
-    elif response["refused"]:
-        answer = REFUSED_PREFIX + answer
-    elif route:
+    if state in ("route", "estimate"):
         answer = route_photos(route, history) + answer
-    else:
+    elif state == "answer":
         answer = answer_photo(response["sources"], history) + answer
     final = pending + [{"role": "assistant", "content": answer}]
-    if response.get("ui_error", False):
-        reaction = guide.ready()
-    elif route:
-        reaction = guide.route_ready(len(route["stops"]))
-    elif "ask_starting_point" in tools or "find_location" in tools:
-        reaction = guide.ask_start()
-    else:
-        reaction = guide.answered(response["refused"])
     yield (
-        "",
+        question if state == "error" else "",
         final,
-        sources_html(
-            response["sources"],
-            response["tool_calls"],
-            response.get("latency_ms"),
-        ),
-        reaction,
+        sources_html(response["sources"], latency_ms=response.get("latency_ms"), state=state),
+        guide.for_state(state),
         map_html(route),
     )
 
@@ -207,7 +217,7 @@ def build_app() -> gr.Blocks:
                              for t in EXAMPLES]
                 with gr.Row(elem_id="it-composer"):
                     question = gr.Textbox(
-                        placeholder="Ask Guide අයියා anything…",
+                        placeholder="Ask about Sri Lankan attractions or travel routes…",
                         show_label=False,
                         container=False,
                         lines=1,
