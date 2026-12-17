@@ -277,7 +277,8 @@
   const wanted = params.get("app") || "http://127.0.0.1:7860";
   const APP = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(wanted) ? wanted.replace(/\/$/, "") : "http://127.0.0.1:7860";
   const APP_URL = APP + "/?__theme=light";
-  const PREV = params.get("prev"), NEXT = params.get("next");
+  // Defaults: the deck around this slide (presentation/architecture.html and results.html).
+  const PREV = params.get("prev") ?? "../architecture.html", NEXT = params.get("next") ?? "../results.html";
 
   const $ = (id) => document.getElementById(id);
   const slide = $("slide"), frame = $("app"), cover = $("cover");
