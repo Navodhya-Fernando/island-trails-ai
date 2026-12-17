@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live demonstration · Guide අයියා · Island Trails AI</title>
+<!--
+  Island Trails AI, Checkpoint 1: live demonstration slide.
+
+  Embeds the running Guide අයියා app (default http://127.0.0.1:7860) in an iframe.
+  Serve it locally, never publicly:
+      python -m http.server 8090 --bind 127.0.0.1 --directory presentation/live-demo
+  then open http://127.0.0.1:8090/
+
+  URL options (all optional):
+      ?app=http://127.0.0.1:7860   address of the chatbot
+      &prev=../slide-07.html       slide for ←, PageUp
+      &next=../slide-09.html       slide for →, PageDown, Space
+  Inside another deck that frames this page, navigation is also sent to the parent
+  as postMessage({type: "island-trails:navigate", direction: "next" | "prev"}).
+
+  Keys (only when focus is on the slide, never while typing in the app):
+      → / PageDown / Space  next slide      ← / PageUp  previous slide
+      F  fullscreen         D  focus mode (app fills the slide)      R  reload app
+      Esc  leave focus mode
+  Click anywhere outside the app window to give the keys back to the slide.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gemunu+Libre:wght@500;700&family=Abhaya+Libre:wght@400;600&family=Figtree:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --teal: #0e6a6f;
+    --deep: #0b3d40;
+    --mint: #e6f1ef;
+    --gold: #f2b33d;
+    --sky: #cfe9e5;
+    --ink: #16211c;
+    --soft: #46564e;
+    --display: "Gemunu Libre", "Noto Sans Sinhala", sans-serif;
+    --ui: "Figtree", "Noto Sans Sinhala", system-ui, sans-serif;
+    --read: "Abhaya Libre", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #062426; overflow: hidden; }
+  body { display: grid; place-items: center; font-family: var(--ui); color: var(--ink); }
+
+  /* ---- the 16:9 slide, as large as the screen allows ---- */
+  .slide {
+    position: relative; overflow: hidden; isolation: isolate;
+    width: min(100vw, calc(100vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    container-type: size;
+    outline: none;
+  }
+
+  /* sky, sunlight, drawn landscape: the same scene the app uses for "All of Sri Lanka" */
+  .wall { position: absolute; inset: 0; z-index: -1;
+    background:
+      radial-gradient(38cqw 30cqh at 78% 12%, rgba(255, 255, 255, .55), transparent 70%),
+      linear-gradient(180deg, color-mix(in srgb, var(--teal) 80%, var(--sky)) 0%,
+                              color-mix(in srgb, var(--teal) 35%, var(--sky)) 45%, var(--sky) 100%);
+  }
+  .sun { position: absolute; z-index: -1; right: 9cqw; top: 6cqh; width: 15cqw; aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffd56b 0 32%, rgba(242, 179, 61, .55) 45%, rgba(242, 179, 61, 0) 70%);
+    filter: blur(.3cqw); animation: glow 7s ease-in-out infinite;
+  }
+  .rays { position: absolute; z-index: -1; right: -10cqw; top: -30cqh; width: 60cqw; aspect-ratio: 1;
+    background: repeating-conic-gradient(from 0deg, rgba(255, 228, 160, .16) 0 4deg, transparent 4deg 13deg);
+    mask: radial-gradient(circle, #000 12%, transparent 62%);
+    -webkit-mask: radial-gradient(circle, #000 12%, transparent 62%);
+    animation: turn 90s linear infinite;
+  }
+  .land { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; width: 100%; height: 40cqh; }
+  @keyframes glow { 50% { transform: scale(1.06); opacity: .9; } }
+  @keyframes turn { to { transform: rotate(360deg); } }
+
+  /* ---- left column: words and the guide ---- */
+  .intro { position: absolute; left: 2cqw; top: 4.6cqh; width: 15.4cqw; }
+  .eyebrow { margin: 0 0 1.2cqh; font: 700 .82cqw/1 var(--ui); letter-spacing: .24em; color: var(--mint);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .25); }
+  h1 { margin: 0; font: 700 3.4cqw/.98 var(--display); color: #fff;
+    text-shadow: 0 .3cqw 1.6cqw rgba(4, 34, 36, .45); }
+  h1 .si { display: block; color: var(--gold); font-size: 3.9cqw; line-height: 1.15; }
+  .sub { margin: 1.6cqh 0 0; font: 400 1.2cqw/1.35 var(--read); color: #f4fbf9;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .3); }
+
+  .guide { position: absolute; left: 1.4cqw; bottom: 0; width: 15.8cqw; height: 58cqh; margin: 0;
+    display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; }
+  .guide img { display: block; width: 100%; height: 44cqh; object-fit: contain; object-position: bottom;
+    filter: drop-shadow(0 1.2cqh 1.4cqh rgba(0, 0, 0, .28)); transform-origin: 50% 100%;
+    animation: arrive .7s cubic-bezier(.2, .9, .3, 1.3) both, breathe 3.6s .8s ease-in-out infinite; }
+  .guide img.swap { animation: swap .45s cubic-bezier(.2, .9, .3, 1.3) both, breathe 3.6s .5s ease-in-out infinite; }
+  @keyframes swap { from { opacity: .35; transform: translateY(1.2cqh) scale(.97); } to { opacity: 1; transform: none; } }
+  .bubble { position: relative; align-self: flex-start; margin: 0 0 1.4cqh .6cqw; max-width: 15cqw;
+    padding: 1.1cqh 1cqw; border-radius: 1.1cqw; background: #fff; color: var(--ink);
+    font: 500 .95cqw/1.35 var(--ui); box-shadow: 0 .8cqh 2.4cqh rgba(0, 0, 0, .16);
+    animation: pop .5s .5s both; pointer-events: auto; }
+  .bubble::after { content: ""; position: absolute; left: 45%; bottom: -1.1cqh;
+    border: .7cqw solid transparent; border-bottom: 0; border-top-color: #fff; }
+  .bubble b { color: var(--teal); }
+  @keyframes arrive { from { opacity: 0; transform: translateX(-3cqw); } to { opacity: 1; transform: none; } }
+  @keyframes breathe { 50% { transform: translateY(-.5cqh) scaleY(1.01); } }
+  @keyframes pop { from { opacity: 0; transform: translateY(1cqh) scale(.96); } to { opacity: 1; transform: none; } }
+
+  /* ---- the app window ---- */
+  .window { position: absolute; left: 17.8cqw; right: 1.4cqw; top: 2.4cqh; bottom: 2.4cqh;
+    display: flex; flex-direction: column; border-radius: 1.2cqw; overflow: hidden;
+    background: rgba(255, 255, 255, .38); border: 1px solid rgba(255, 255, 255, .6);
+    backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
+    box-shadow: 0 3cqh 8cqh rgba(4, 34, 36, .35), inset 0 1px 0 rgba(255, 255, 255, .8);
+    transition: left .5s cubic-bezier(.2, .8, .2, 1), right .5s, top .5s, bottom .5s, border-radius .5s;
+    animation: rise .7s .15s both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(2cqh); } to { opacity: 1; transform: none; } }
+
+  .bar { flex: none; height: max(36px, 4.6cqh); display: flex; align-items: center; gap: .8cqw;
+    padding: 0 1cqw; background: rgba(255, 255, 255, .55); border-bottom: 1px solid rgba(11, 61, 64, .1); }
+  .lights { display: flex; gap: .45cqw; }
+  .lights i { width: max(11px, .7cqw); aspect-ratio: 1; border-radius: 50%; background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .address { flex: 1; max-width: 46cqw; margin: 0 auto; display: flex; align-items: center; gap: .5cqw;
+    height: 66%; padding: 0 .9cqw; border-radius: 999px; background: rgba(255, 255, 255, .75);
+    font: 500 max(12px, .82cqw)/1 var(--ui); color: var(--soft); white-space: nowrap; overflow: hidden; }
+  .address img { width: max(16px, 1.1cqw); height: max(16px, 1.1cqw); border-radius: 50%; }
+  .address .host { color: var(--deep); font-weight: 600; }
+  .status { display: inline-flex; align-items: center; gap: .35cqw; margin-left: auto;
+    font: 600 max(11px, .72cqw)/1 var(--ui); color: var(--teal); }
+  .status i { width: max(8px, .5cqw); aspect-ratio: 1; border-radius: 50%; background: #28c840;
+    box-shadow: 0 0 0 0 rgba(40, 200, 64, .6); animation: ping 1.8s infinite; }
+  .status.off { color: #a0442b; } .status.off i { background: #e0603a; animation: none; }
+  .status.wait i { background: var(--gold); }
+  @keyframes ping { 70% { box-shadow: 0 0 0 .6cqw rgba(40, 200, 64, 0); } 100% { box-shadow: 0 0 0 0 rgba(40, 200, 64, 0); } }
+
+  .tools { display: flex; gap: .3cqw; }
+  .tool { display: grid; place-items: center; width: max(30px, 2cqw); aspect-ratio: 1; border: 0;
+    border-radius: .5cqw; background: transparent; color: var(--deep); cursor: pointer; }
+  .tool:hover { background: rgba(255, 255, 255, .8); }
+  .tool:focus-visible, .btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .tool svg { width: 58%; height: 58%; }
+  .tool[aria-pressed="true"] { background: var(--teal); color: #fff; }
+
+  .stage { position: relative; flex: 1; min-height: 0; background: var(--mint); }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--mint); }
+
+  /* starting / offline cover */
+  .cover { position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    background: linear-gradient(180deg, rgba(230, 241, 239, .96), rgba(207, 233, 229, .96));
+    transition: opacity .5s; }
+  .cover[hidden] { display: none; }
+  .cover.fade { opacity: 0; pointer-events: none; }
+  .cover h2 { margin: 1.4cqh 0 .6cqh; font: 700 2.4cqw/1.1 var(--display); color: var(--deep); }
+  .cover p { margin: 0 auto; max-width: 40cqw; font: 400 1.05cqw/1.5 var(--read); color: var(--soft); }
+  .cover code { font: 500 .9cqw/1.6 ui-monospace, monospace; background: #fff; color: var(--deep);
+    padding: .3cqh .5cqw; border-radius: .4cqw; }
+  .cover .actions { display: flex; gap: .8cqw; justify-content: center; margin-top: 2.6cqh; }
+  .compass { width: 6cqw; aspect-ratio: 1; margin: 0 auto; color: var(--teal); animation: turn 6s linear infinite; }
+  .cover.offline .compass { animation: none; color: #a0442b; }
+
+  .btn { display: inline-flex; align-items: center; gap: .5cqw; padding: 1.1cqh 1.3cqw; border-radius: .8cqw;
+    border: 0; cursor: pointer; text-decoration: none; font: 600 max(13px, .95cqw)/1 var(--ui); }
+  .btn.primary { background: var(--teal); color: #fff; box-shadow: 0 .6cqh 1.6cqh rgba(14, 106, 111, .3); }
+  .btn.primary:hover { background: var(--deep); }
+  .btn.ghost { background: rgba(255, 255, 255, .8); color: var(--deep); }
+
+  /* the presenter's question card */
+  .script { position: absolute; right: 1cqw; top: calc(max(36px, 4.6cqh) + .8cqh); z-index: 5;
+    width: 24cqw; padding: 1.4cqh 1.1cqw 1.1cqh; border-radius: 1cqw;
+    background: rgba(255, 255, 255, .9); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 2cqh 5cqh rgba(4, 34, 36, .25); }
+  .script[hidden] { display: none; }
+  .script h3 { margin: 0 0 1cqh; font: 700 1.3cqw/1 var(--display); color: var(--deep); }
+  .script ol { margin: 0; padding: 0; list-style: none; counter-reset: q; }
+  .script li button { counter-increment: q; display: flex; gap: .6cqw; width: 100%; text-align: left;
+    padding: .9cqh .6cqw; border: 0; border-radius: .6cqw; background: transparent; cursor: pointer;
+    font: 500 max(12px, .85cqw)/1.35 var(--ui); color: var(--ink); }
+  .script li button::before { content: counter(q); flex: none; display: grid; place-items: center;
+    width: 1.5cqw; aspect-ratio: 1; border-radius: 50%; background: var(--gold); color: var(--deep);
+    font-weight: 700; font-size: .75cqw; }
+  .script li button:hover { background: var(--mint); }
+  .script li button.copied::after { content: "Copied"; margin-left: auto; color: var(--teal); font-weight: 600; }
+  .script small { display: block; margin-top: .8cqh; font: 400 max(11px, .72cqw)/1.4 var(--ui); color: var(--soft); }
+
+  /* hint for the presenter: shown briefly when the keys go back to the slide */
+  .hint { position: absolute; left: 50%; bottom: 3.4cqh; z-index: 6; transform: translateX(-50%);
+    padding: .9cqh 1.2cqw; border-radius: 999px; background: rgba(11, 61, 64, .88); color: #fff;
+    font: 500 max(12px, .8cqw)/1 var(--ui); opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .hint.show { opacity: 1; }
+  kbd { font: 600 .9em var(--ui); padding: .1em .45em; border-radius: .35em; background: rgba(255, 255, 255, .2); }
+
+  /* focus mode: the app fills the slide, for reading answers and maps up close */
+  .slide.focus .window { left: .6cqw; right: .6cqw; top: 1cqh; bottom: 1cqh; border-radius: .8cqw; }
+  .slide.focus .intro, .slide.focus .guide { opacity: 0; transition: opacity .3s; }
+  .intro, .guide { transition: opacity .4s .15s; }
+
+  .slide:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="slide" id="slide" tabindex="-1" aria-label="Live demonstration: Meet Guide අයියා">
+  <div class="wall" aria-hidden="true"></div>
+  <div class="rays" aria-hidden="true"></div>
+  <div class="sun" aria-hidden="true"></div>
+  <svg class="land" viewBox="0 0 800 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect x="0" y="118" width="800" height="32" fill="#3f9a92" opacity=".55"/><path d="M0 132 q25 -6 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" stroke="#0b3d40" stroke-width="2" fill="none" opacity=".7"/><path d="M120 120 C130 70 160 52 210 50 L270 52 C300 56 310 90 318 120Z" fill="#3f9a92"/><rect x="397.0" y="112" width="86" height="8" fill="#0b3d40"/><path d="M405.0 112 A35.0 33.25 0 0 1 475.0 112Z" fill="#0b3d40"/><rect x="431.6" y="68.75" width="16.8" height="11" fill="#0b3d40"/><path d="M434.4 68.75 L440 30.25 L445.6 68.75Z" fill="#0b3d40"/><path d="M700 150 Q692.8 96.0 676 60" stroke="#0b3d40" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M676 60 q-13.0 0 -26 10" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M676 60 q-9.0 8 -18 18" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M676 60 q12.0 -2 24 8" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M676 60 q9.0 8 18 18" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M676 60 q-3.0 10 -6 20" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M676 60 q4.0 -16 8 -6" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M676 60 q-6.0 -14 -12 -4" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M750 150 Q746.4 108.0 738 80" stroke="#0b3d40" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M738 80 q-13.0 0 -26 10" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M738 80 q-9.0 8 -18 18" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M738 80 q12.0 -2 24 8" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M738 80 q9.0 8 18 18" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M738 80 q-3.0 10 -6 20" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M738 80 q4.0 -16 8 -6" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M738 80 q-6.0 -14 -12 -4" stroke="#0b3d40" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+
+  <header class="intro">
+    <p class="eyebrow">ISLAND TRAILS AI</p>
+    <h1>Meet <span class="si" lang="si">Guide අයියා</span></h1>
+    <p class="sub">Your intelligent Sri Lankan travel companion</p>
+  </header>
+
+  <figure class="guide">
+    <p class="bubble" id="bubble">Ask me anything about Sri Lanka. <b>Every answer shows where it came from.</b></p>
+    <img id="mascot" src="assets/pointing.webp" alt="Guide අයියා, our tour-guide mascot, pointing at the live app">
+  </figure>
+
+  <section class="window" aria-label="Live application">
+    <div class="bar">
+      <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="address"><img src="assets/avatar.webp" alt=""><span class="host" id="host">127.0.0.1:7860</span><span>· Guide අයියා</span>
+        <span class="status wait" id="status"><i></i><span id="status-text">Connecting</span></span></span>
+      <span class="tools">
+        <button class="tool" id="btn-script" type="button" aria-pressed="false" title="Demo questions (Q)" aria-label="Demo questions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></button>
+        <button class="tool" id="btn-reload" type="button" title="Reload the app (R)" aria-label="Reload the app">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+        <button class="tool" id="btn-focus" type="button" aria-pressed="false" title="Focus mode: app fills the slide (D)" aria-label="Focus mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8"/></svg></button>
+        <button class="tool" id="btn-full" type="button" title="Fullscreen (F)" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <a class="tool" id="btn-open" href="http://127.0.0.1:7860/" target="_blank" rel="noopener" title="Open the app in a new tab" aria-label="Open the app in a new tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a>
+      </span>
+    </div>
+
+    <div class="stage">
+      <iframe id="app" title="Guide අයියා, the Island Trails travel assistant (live)"
+              allow="clipboard-read; clipboard-write; fullscreen" referrerpolicy="no-referrer"></iframe>
+
+      <div class="cover" id="cover">
+        <div>
+          <svg class="compass" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M24 9l5 15-5 15-5-15z" fill="currentColor" fill-opacity=".18"/><path d="M24 9l5 15h-10z" fill="currentColor"/></svg>
+          <h2 id="cover-title">Waking up Guide අයියා…</h2>
+          <p id="cover-text">Connecting to the live app.</p>
+          <div class="actions" id="cover-actions" hidden>
+            <button class="btn primary" id="btn-retry" type="button">Try again</button>
+            <a class="btn ghost" id="btn-open-2" href="http://127.0.0.1:7860/" target="_blank" rel="noopener">Open application ↗</a>
+          </div>
+        </div>
+      </div>
+
+      <aside class="script" id="script" hidden aria-label="Demo questions">
+        <h3>Demo questions</h3>
+        <ol id="questions"></ol>
+        <small>Click to copy, then paste into the app with Ctrl+V.</small>
+      </aside>
+    </div>
+  </section>
+
+  <p class="hint" id="hint" role="status"></p>
+</main>
+
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  // Only local addresses are accepted, so the slide can never point at a public backend.
+  const wanted = params.get("app") || "http://127.0.0.1:7860";
+  const APP = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(wanted) ? wanted.replace(/\/$/, "") : "http://127.0.0.1:7860";
+  const APP_URL = APP + "/?__theme=light";
+  const PREV = params.get("prev"), NEXT = params.get("next");
+
+  const $ = (id) => document.getElementById(id);
+  const slide = $("slide"), frame = $("app"), cover = $("cover");
+  const mascot = $("mascot"), bubble = $("bubble");
+
+  $("host").textContent = APP.replace(/^https?:\/\//, "");
+  $("btn-open").href = $("btn-open-2").href = APP_URL;
+
+  // ---- connecting to the app ----
+  let loaded = false;
+  function setStatus(kind, text) {
+    $("status").className = "status " + kind;
+    $("status-text").textContent = text;
+  }
+  function showOffline() {
+    cover.hidden = false; cover.classList.remove("fade"); cover.classList.add("offline");
+    $("cover-title").textContent = "Guide අයියා isn't running yet";
+    $("cover-text").innerHTML = "Start the API and the app on this laptop, then try again:<br>" +
+      "<code>uvicorn app.main:app --port 8010</code> &nbsp; <code>python -m ui.app</code>";
+    $("cover-actions").hidden = false;
+    setStatus("off", "Offline");
+    say("waving", "I'm not awake yet! Start the app and press Try again.");
+  }
+  function showLive() {
+    cover.classList.add("fade");
+    setTimeout(() => { cover.hidden = true; }, 500);
+    setStatus("", "Live");
+  }
+  async function connect() {
+    loaded = false;
+    cover.hidden = false; cover.classList.remove("fade", "offline");
+    $("cover-title").textContent = "Waking up Guide අයියා…";
+    $("cover-text").textContent = "Connecting to the live app.";
+    $("cover-actions").hidden = true;
+    setStatus("wait", "Connecting");
+    try {
+      // no-cors: we only learn whether the server answers, nothing is read from it
+      await fetch(APP + "/", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(6000) });
+    } catch (e) { showOffline(); return; }
+    frame.src = APP_URL + "&t=" + Date.now();
+    setTimeout(() => { if (!loaded) showOffline(); }, 15000);
+  }
+  frame.addEventListener("load", () => {
+    if (!frame.getAttribute("src")) return;
+    loaded = true; showLive();
+    say("pointing", "Ask me anything about Sri Lanka. Every answer shows where it came from.", true);
+  });
+
+  // ---- Guide අයියා on the slide ----
+  function say(pose, text, bold) {
+    if (!mascot.src.endsWith(pose + ".webp")) {
+      mascot.classList.remove("swap"); void mascot.offsetWidth; mascot.classList.add("swap");
+      mascot.src = "assets/" + pose + ".webp";
+    }
+    bubble.style.animation = "none"; void bubble.offsetWidth; bubble.style.animation = "";
+    if (bold) {
+      const [first, ...rest] = text.split(". ");
+      bubble.innerHTML = "";
+      bubble.append(first + ". ");
+      const b = document.createElement("b"); b.textContent = rest.join(". "); bubble.append(b);
+    } else {
+      bubble.textContent = text;
+    }
+  }
+
+  // ---- toolbar ----
+  const toggle = (btn, on) => btn.setAttribute("aria-pressed", String(on));
+  function focusMode(on) {
+    on = on ?? !slide.classList.contains("focus");
+    slide.classList.toggle("focus", on); toggle($("btn-focus"), on);
+  }
+  function fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else slide.requestFullscreen?.().catch(() => {});
+  }
+  function script(on) {
+    on = on ?? $("script").hidden;
+    $("script").hidden = !on; toggle($("btn-script"), on);
+  }
+  $("btn-focus").onclick = () => focusMode();
+  $("btn-full").onclick = fullscreen;
+  $("btn-reload").onclick = connect;
+  $("btn-retry").onclick = connect;
+  $("btn-script").onclick = () => script();
+
+  // demo questions: copy to the clipboard (the app is on another origin, so we never type into it)
+  const QUESTIONS = [
+    "What is special about Sigiriya?",
+    "How do I get there?",
+    "I'm staying in Negombo",
+    "Plan a route from the Temple of the Tooth to Sigiriya and Dambulla",
+    "What is Nallur Kandaswamy Temple famous for?",
+    "Best pizza in Rome?",
+  ];
+  for (const q of QUESTIONS) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.textContent = q;
+    b.onclick = async () => {
+      try { await navigator.clipboard.writeText(q); } catch (e) { /* clipboard blocked: the text stays visible */ }
+      document.querySelectorAll(".script .copied").forEach((x) => x.classList.remove("copied"));
+      b.classList.add("copied");
+    };
+    li.append(b); $("questions").append(li);
+  }
+
+  // ---- presentation keys (the slide only hears them when the app is not focused) ----
+  let hintTimer;
+  function hint(html) {
+    $("hint").innerHTML = html; $("hint").classList.add("show");
+    clearTimeout(hintTimer); hintTimer = setTimeout(() => $("hint").classList.remove("show"), 2600);
+  }
+  function go(direction) {
+    const target = direction === "next" ? NEXT : PREV;
+    if (window.parent !== window) window.parent.postMessage({ type: "island-trails:navigate", direction }, "*");
+    if (target) location.href = target;
+    else if (window.parent === window) hint(direction === "next" ? "This is the last slide" : "This is the first slide");
+  }
+  document.addEventListener("keydown", (e) => {
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    if (k === "ArrowRight" || k === "PageDown" || k === " ") { e.preventDefault(); go("next"); }
+    else if (k === "ArrowLeft" || k === "PageUp") { e.preventDefault(); go("prev"); }
+    else if (k === "f" || k === "F") fullscreen();
+    else if (k === "d" || k === "D") focusMode();
+    else if (k === "q" || k === "Q") script();
+    else if (k === "r" || k === "R") connect();
+    else if (k === "Escape") { focusMode(false); script(false); }
+  });
+
+  // Typing in the app keeps the keys there; clicking the slide gives them back.
+  let inApp = false;
+  window.addEventListener("blur", () => setTimeout(() => {
+    if (document.activeElement === frame) { inApp = true; say("pointing", "Go on, ask me! I'm listening."); }
+  }, 0));
+  slide.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".window")) return;
+    slide.focus();
+    if (inApp) { inApp = false; hint("Slide keys back: <kbd>←</kbd> <kbd>→</kbd> slides · <kbd>D</kbd> focus · <kbd>F</kbd> fullscreen"); }
+  });
+
+  connect();
+  slide.focus();
+})();
+</script>
+</body>
+</html>
